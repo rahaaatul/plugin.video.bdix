@@ -22,17 +22,18 @@ cp "$ROOT_DIR/icon.png" "$ADDON_DIR/"
 cp "$ROOT_DIR/fanart.jpg" "$ADDON_DIR/"
 cp -r "$ROOT_DIR/resources" "$ADDON_DIR/"
 
-# Remove excluded items
+# Remove excluded items (tests, caches, pycache at any depth, stale .pyc)
 rm -rf "$ADDON_DIR/resources/lib/tests"
-rm -rf "$ADDON_DIR/resources/lib/__pycache__"
 rm -rf "$ADDON_DIR/resources/lib/.pytest_cache"
-rm -rf "$ADDON_DIR/resources/__pycache__"
 rm -rf "$ADDON_DIR/resources/.pytest_cache"
 rm -f "$ADDON_DIR/pyproject.toml"
+# Recursively purge all __pycache__ directories and .pyc/.pyo files
+find "$ADDON_DIR" -type d -name "__pycache__" -prune -exec rm -rf {} +
+find "$ADDON_DIR" -type f \( -name "*.pyc" -o -name "*.pyo" \) -delete
 
 # Zip the addon folder itself (entries start with plugin.video.bdix/)
 cd "$BUILD_DIR"
-zip -r -0 "$ZIP_PATH" "$ADDON_ID"
+zip -r -0 "$ZIP_PATH" "$ADDON_ID" -x "*/__pycache__/*" "*/__pycache__" "*.pyc" "*.pyo"
 
 # Clean up the staged folder
 rm -rf "$ADDON_DIR"
