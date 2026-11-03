@@ -14,6 +14,7 @@ import xbmc
 import xbmcaddon
 import xbmcvfs
 
+from resources.lib.core.logger import log
 from resources.lib.core.schedule import (
     interval_to_seconds,
     is_scrape_due,
@@ -39,13 +40,11 @@ def main():
     # First-pass indexing on start if enabled and never indexed before
     last_index = ADDON.getSetting("last_scrape") or ""
     if index_on_start and not last_index:
-        xbmc.log("BDIX service: first start, running initial indexing", xbmc.LOGDEBUG)
+        log("BDIX service: first start, running initial indexing", addon=ADDON)
         try:
             run_indexing_cycle(ADDON, DB_PATH)
         except Exception as exc:  # pragma: no cover - defensive
-            xbmc.log(
-                f"BDIX service: initial indexing failed: {exc}", xbmc.LOGERROR
-            )
+            log(f"BDIX service: initial indexing failed: {exc}", level=xbmc.LOGERROR, addon=ADDON)
 
     # Main service loop
     monitor = xbmc.Monitor()
@@ -62,17 +61,19 @@ def main():
             interval_type,
             interval_value,
         )
-        xbmc.log(f"BDIX service: indexing check - {reason}", xbmc.LOGDEBUG)
+        log(f"BDIX service: indexing check - {reason}", addon=ADDON)
 
         if due:
             try:
                 run_indexing_cycle(ADDON, DB_PATH)
             except Exception as exc:  # pragma: no cover - defensive
-                xbmc.log(
-                    f"BDIX service: indexing cycle failed: {exc}", xbmc.LOGERROR
+                log(
+                    f"BDIX service: indexing cycle failed: {exc}",
+                    level=xbmc.LOGERROR,
+                    addon=ADDON,
                 )
 
-    xbmc.log("BDIX service: stopping", xbmc.LOGDEBUG)
+    log("BDIX service: stopping", addon=ADDON)
 
 
 if __name__ == "__main__":

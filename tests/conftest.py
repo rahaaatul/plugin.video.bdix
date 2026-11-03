@@ -23,9 +23,17 @@ class _MockXbmc:
     LOGINFO = 1
     LOGWARNING = 2
     LOGERROR = 3
+    LOGFATAL = 4
+    LOGNONE = 5
+
+    def __init__(self):
+        self.log_calls = []
 
     def log(self, msg, level=0):
-        pass
+        self.log_calls.append((msg, level))
+
+    def getCondVisibility(self, condition):
+        return False
 
 
 class _MockXbmcvfs:

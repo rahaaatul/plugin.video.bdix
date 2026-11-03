@@ -58,5 +58,7 @@
     <setting id="tvdb_api_key_default" type="text" label="Hidden default TVDB key" default="edae60dc-1b44-4bac-8db7-65c0aaf5258b" visible="false" />
     <setting id="tvdb_api_pin_default" type="text" label="Hidden default TVDB pin" default="51bdbd35-bcd5-40d9-9bc3-788e24454baf" visible="false" />
     <setting id="fanarttv_api_key_default" type="text" label="Hidden default FanartTV key" default="384afe262ee0962545a752ff340e3ce4" visible="false" />
+  <category label="Debugging">
+    <setting id="debug" type="bool" label="Enable debug logging for this addon" default="false" />
   </category>
 </settings>

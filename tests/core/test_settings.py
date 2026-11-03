@@ -2,7 +2,22 @@
 TDD tests for resources/lib/core.settings — get_setting*, pseudo_id, get_servers.
 """
 
+import xbmcaddon
+
 from resources.lib.core.settings import pseudo_id
+
+
+def test_is_debug_enabled_false_by_default():
+    from resources.lib.core.settings import is_debug_enabled
+    addon = xbmcaddon.Addon()
+    assert is_debug_enabled(addon) is False
+
+
+def test_is_debug_enabled_true_when_setting_true():
+    from resources.lib.core.settings import is_debug_enabled
+    addon = xbmcaddon.Addon()
+    addon.getSetting = lambda key: "true" if key == "debug" else ""
+    assert is_debug_enabled(addon) is True
 
 
 def test_pseudo_id_is_negative_int():

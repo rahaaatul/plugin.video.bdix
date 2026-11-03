@@ -6,13 +6,36 @@ across addon.py and service.py.
 """
 
 import hashlib
-import xbmc
-import xbmcaddon
+
+try:
+    import xbmc
+except ImportError:  # pragma: no cover - only outside Kodi
+    xbmc = None
+
+try:
+    import xbmcaddon
+except ImportError:  # pragma: no cover - only outside Kodi
+    xbmcaddon = None
 
 
 def _get_addon():
     """Lazily initialize and return the xbmcaddon.Addon instance."""
     return xbmcaddon.Addon()
+
+
+def is_debug_enabled(addon=None):
+    """Return True if addon debug logging is enabled."""
+    if addon is None:
+        if xbmcaddon is None:
+            return False
+        try:
+            addon = xbmcaddon.Addon()
+        except Exception:  # pragma: no cover - defensive outside Kodi
+            return False
+    try:
+        return str(addon.getSetting("debug")).lower() == "true"
+    except Exception:  # pragma: no cover - defensive outside Kodi
+        return False
 
 
 def get_setting(addon, key, default=None):
@@ -21,10 +44,11 @@ def get_setting(addon, key, default=None):
         val = addon.getSetting(key)
         return val if val else default
     except OSError as exc:
-        xbmc.log(
-            f"BDIX: get_setting failed for key '{key}': {exc}",
-            xbmc.LOGWARNING,
-        )
+        if xbmc is not None:
+            xbmc.log(
+                f"BDIX: get_setting failed for key '{key}': {exc}",
+                xbmc.LOGWARNING,
+            )
         return default
 
 

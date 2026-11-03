@@ -25,6 +25,7 @@ from urllib.parse import quote, unquote
 
 from resources.lib.core.http import HttpClient
 from resources.lib.core.library import _parse_artwork, movie_to_item, select_source
+from resources.lib.core.logger import log
 from resources.lib.core.schedule import is_scrape_due
 from resources.lib.core.servers import SERVERS as _all_servers
 from resources.lib.core.settings import (
@@ -41,14 +42,11 @@ ADDON_ID = ADDON.getAddonInfo("id")
 ADDON_NAME = ADDON.getAddonInfo("name")
 DB_PATH = xbmcvfs.translatePath("special://temp/plugin.video.bdix")
 
-xbmc.log(
-    "BDIX: addon.py module loaded, id={} name={} version={}".format(ADDON_ID, ADDON_NAME, ADDON.getAddonInfo("version")),
-    xbmc.LOGINFO,
+log(
+    "addon.py module loaded, id={} name={} version={}".format(ADDON_ID, ADDON_NAME, ADDON.getAddonInfo("version")),
+    level=xbmc.LOGINFO,
+    addon=ADDON,
 )
-
-
-def log(msg, level=xbmc.LOGINFO):
-    xbmc.log(f"{ADDON_ID}: {msg}", level)
 
 
 def parse_args(argstring):

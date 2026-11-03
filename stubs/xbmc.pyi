@@ -4,6 +4,8 @@ LOGDEBUG: int
 LOGINFO: int
 LOGWARNING: int
 LOGERROR: int
+LOGFATAL: int
+LOGNONE: int
 
 def log(msg: str, level: int = 0) -> None: ...
 def sleep(milliseconds: int) -> None: ...

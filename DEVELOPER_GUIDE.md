@@ -373,7 +373,7 @@ Each file is a standalone pytest module with Kodi mocks at the top.
 - **Python 3**, targeting Kodi Omega's embedded interpreter (Python 3.x).
 - Standard library only for runtime code (`urllib`, `html.parser`, `sqlite3`, `threading`, `re`, `json`, `time`, `hashlib`). No `requests`, no `beautifulsoup`, no third-party packages.
 - **Docstrings** on all public functions and classes (one-line summary + Args/Returns sections where non-trivial).
-- **Logging** via `xbmc.log(msg, level)` with `xbmc.LOGDEBUG` / `xbmc.LOGERROR` / `xbmc.LOGWARNING`. Prefix with `"BDIX:"` or `"BDIX <component>:"`.
+- **Logging** via `resources.lib.core.logger.log(msg, level=...)` (wraps `xbmc.log`). Default level `LOGDEBUG`. Only `LOGDEBUG` is gated by the addon `debug` setting / Kodi global debug; `LOGINFO`+ always emit. Prefix with `"BDIX:"` or `"BDIX <component>:"`. Use `xbmc.LOGFATAL` for unrecoverable. Avoid `LOGNOTICE`/`LOGSEVERE` (removed in v19).
 - **Error handling**: defensive `try/except` around network and DB calls; log and continue rather than crash. Per-server exceptions are captured in `stats["errors"]` and do not abort the whole scrape.
 - **Type hints**: used sparingly (see `http_client.py` for `Optional`/`annotations`). Not required everywhere.
 
