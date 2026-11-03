@@ -196,7 +196,7 @@ def index(addon_handle, base_url):
     """Manual index action: crawl all servers, populate DB, then browse.
 
     Runs the scrape on a background thread so the progress dialog stays
-    responsive and the user can cancel.  ``run_scrape`` reports progress via
+    responsive and the user can cancel.  ``run_universal_pipeline`` reports progress via
     ``progress_callback`` and checks ``abort`` between servers.
     When called as a script (addon_handle == -1), runs synchronously so the
     scrape completes before the script exits.
