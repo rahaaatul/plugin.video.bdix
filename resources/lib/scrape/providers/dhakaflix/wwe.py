@@ -18,26 +18,18 @@ def _parse_date_show(display_name):
     m = _DATE_RE.search(display_name)
     if not m:
         return None
-    title = display_name[:m.start()].strip().rstrip(" -–—")
+    title = display_name[:m.start()].strip().rstrip(" -\u2013\u2014")
     if not title:
         title = display_name
     year = int(m.group(3))
     return {"title": title, "year": year}
 
 
-class DhakaFlixWWEPlugin(H5aiCrawler):
-    name = "dhakaflix-wwe"
-
-    def can_handle(self, url):
-        return True
-
-    def crawl_movies(self, path=""):
-        yield from ()
-
-    def crawl_tv(self, path="", max_shows=0, max_seasons=0):
+class DhakaFlixWwePlugin(H5aiCrawler):
+    def crawl(self, path=""):
         state = {"shows_crawled": 0}
         base_url = self.base_url + path
-        yield from self._crawl(base_url, state, max_shows, max_seasons, set())
+        yield from self._crawl(base_url, state, 0, 0, set())
 
     def _crawl(self, url, state, max_shows, max_seasons, visited):
         if url in visited:
@@ -78,7 +70,6 @@ class DhakaFlixWWEPlugin(H5aiCrawler):
                     "show_year": show_info["year"],
                     "season": season,
                     "episode": ep_counter,
-                    "media_class": "show",
                 }
             return
 
@@ -94,4 +85,3 @@ class DhakaFlixWWEPlugin(H5aiCrawler):
 
     def broad_scan_folders(self, path=""):
         yield from super().broad_scan_folders(path)
-

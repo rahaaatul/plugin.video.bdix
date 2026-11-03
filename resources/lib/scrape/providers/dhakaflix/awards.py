@@ -19,18 +19,10 @@ def _year_from_name(name):
 
 
 class DhakaFlixAwardsPlugin(H5aiCrawler):
-    name = "dhakaflix-awards"
-
-    def can_handle(self, url):
-        return True
-
-    def crawl_movies(self, path=""):
-        yield from ()
-
-    def crawl_tv(self, path="", max_shows=0, max_seasons=0):
+    def crawl(self, path=""):
         state = {"shows_crawled": 0}
         base_url = self.base_url + path
-        yield from self._crawl(base_url, state, max_shows, max_seasons, set())
+        yield from self._crawl(base_url, state, 0, 0, set())
 
     def _crawl(self, url, state, max_shows, max_seasons, visited):
         if url in visited:
@@ -47,7 +39,7 @@ class DhakaFlixAwardsPlugin(H5aiCrawler):
         last_seg = unquote(last_seg)
         year = _year_from_name(last_seg)
         title = last_seg
-        title = _YEAR_RE.sub("", title).strip().rstrip(" -–—")
+        title = _YEAR_RE.sub("", title).strip().rstrip(" -\u2013\u2014")
         title = re.sub(r"\s*(720p|1080p|2160p|480p|4k)\s*$", "", title, flags=re.IGNORECASE).strip()
         if not title:
             title = last_seg
@@ -73,7 +65,6 @@ class DhakaFlixAwardsPlugin(H5aiCrawler):
                     "show_year": year,
                     "season": year,
                     "episode": ep_counter,
-                    "media_class": "show",
                 }
             return
 
@@ -83,4 +74,3 @@ class DhakaFlixAwardsPlugin(H5aiCrawler):
 
     def broad_scan_folders(self, path=""):
         yield from super().broad_scan_folders(path)
-

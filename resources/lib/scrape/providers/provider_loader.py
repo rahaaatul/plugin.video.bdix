@@ -77,7 +77,9 @@ def load_providers():
                     and obj is not BaseScraperPlugin
                     and attr_name.endswith("Plugin")
                 ):
-                    obj.servers = mod_entry.get("servers", [])
+                    obj.server = mod_entry.get("server")
+                    obj.name = f"{plugin_id}-{module_id}"
+                    obj.setting_id = f"provider.{plugin_id}.{module_id}"
                     registry.register(obj)
     return registry
 

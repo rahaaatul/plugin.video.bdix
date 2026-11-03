@@ -3,13 +3,13 @@
 from resources.lib.scrape.providers import registry
 from resources.lib.scrape.providers.dhakaflix import session as dh_session
 from resources.lib.scrape.providers.dhakaflix.crawler import H5aiCrawler
-from resources.lib.scrape.providers.dhakaflix.movies import DhakaFlixMoviesPlugin
+from resources.lib.scrape.providers.dhakaflix.english_movies import DhakaFlixEnglishMoviesPlugin
 
 
 def test_provider_loader_registers_plugins():
     plugins = [p.__name__ for p in registry._plugins]
-    assert "DhakaFlixMoviesPlugin" in plugins
-    assert "DhakaFlixShowsPlugin" in plugins
+    assert "DhakaFlixEnglishMoviesPlugin" in plugins
+    assert "DhakaFlixAnimePlugin" in plugins
 
 
 def test_registry_get_plugin_for_url_returns_plugin(http_client):
@@ -27,15 +27,16 @@ def test_movies_plugin_tags_media_class_movie(http_client):
         "http://172.16.50.7/BDIX-7/English%20Movies/(1957)/Citizen%20Kane%20(1941)%201080p/": (True, t.H5AI_MOVIE_FOLDER_1080P, None),
     }
     http_client.responses = responses
-    scraper = DhakaFlixMoviesPlugin(http_client, "http://172.16.50.7/BDIX-7/English%20Movies/")
-    items = list(scraper.crawl_movies(""))
-    assert all(i.get("media_class") == "movie" for i in items)
+    scraper = DhakaFlixEnglishMoviesPlugin(http_client, "http://172.16.50.7/BDIX-7/English%20Movies/")
+    items = list(scraper.crawl(""))
+    assert len(items) > 0
+    assert all("url" in i for i in items)
 
 
 def test_shared_session_has_timeout_adapter():
     # TimeoutAdapter mounted on both schemes
     for prefix in ("http://", "https://"):
-        adapter = dh_session.session.get_adapter(prefix) if hasattr(dh_session,'session') else dh_session.get_adapter(prefix)
+        adapter = dh_session.session.get_adapter(prefix) if hasattr(dh_session, 'session') else dh_session.get_adapter(prefix)
         assert adapter is not None
 
 
@@ -49,15 +50,13 @@ def test_crawler_safe_get_handles_exception():
 
 
 def test_wwe_plugin_crawl_tv_tags_show(http_client):
-    import tests.scrape.test_scraper as t
-    # minimal: just ensure import and class exist
-    from resources.lib.scrape.providers.dhakaflix.wwe import DhakaFlixWWEPlugin
-    assert DhakaFlixWWEPlugin is not None
+    from resources.lib.scrape.providers.dhakaflix.wwe import DhakaFlixWwePlugin
+    assert DhakaFlixWwePlugin is not None
 
 
 def test_documentaries_plugin_classes():
-    from resources.lib.scrape.providers.dhakaflix.documentaries import DhakaFlixDocumentariesPlugin
-    assert DhakaFlixDocumentariesPlugin is not None
+    from resources.lib.scrape.providers.dhakaflix.documentary import DhakaFlixDocumentaryPlugin
+    assert DhakaFlixDocumentaryPlugin is not None
 
 
 def test_provider_local_catalog_override_supported():
