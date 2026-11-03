@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<settings>
+  <category label="Indexing">
+    <setting id="scrape_on_start" type="bool" label="Index servers on addon start"
+             default="true" />
+    <setting id="scrape_complete" type="bool" label="Last indexing run completed successfully" visible="false"
+             default="false" />
+    <setting id="scrape_in_progress" type="bool" label="Indexing currently running" visible="false"
+             default="false" />
+    <setting id="auto_scrape" type="bool" label="Enable automatic recurring indexing"
+             default="true" />
+    <setting id="scrape_interval_type" type="labelenum" label="Index every"
+             default="hours" values="hours|days|weeks|months" />
+    <setting id="scrape_interval_value" type="number" label="Index interval"
+             default="6" />
+    <setting id="scrape_limit" type="number" label="Maximum entries per server (0 = unlimited)"
+             default="0" />
+    <setting id="request_delay" type="number" label="Delay between requests (seconds, 0 = none)"
+             default="2" />
+    <setting id="last_scrape" type="text" label="Last indexing timestamp" visible="false"
+             default="" />
+  </category>
+
+  <category label="Playback">
+    <setting id="source_selection" type="labelenum" label="When multiple sources exist"
+             default="auto_highest" values="auto_highest|auto_lowest|ask" />
+  </category>
+</settings>

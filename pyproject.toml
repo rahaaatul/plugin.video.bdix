@@ -1,0 +1,37 @@
+[project]
+name = "bdix"
+version = "1.0.0"
+description = "BDIX Kodi add-on — local library for BDIX h5ai servers"
+requires-python = ">=3.8"
+dependencies = []
+
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[tool.ruff]
+line-length = 100
+target-version = "py38"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "C4"]
+ignore = ["E501", "B008", "PLR2004"]
+unfixable = ["F401", "F403"]
+dummy-variable-rgx = "^(_+|unused|dummy|ignored)$"
+
+[tool.ruff.lint.isort]
+known-first-party = ["resources"]
+extra-standard-library = ["xbmc", "xbmcaddon", "xbmcgui", "xbmcplugin", "xbmcvfs"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = "test_*.py"
+python_functions = "test_*"
+addopts = "-q"
+
+[tool.pyrefly]
+project-includes = [
+    "**/*.py*",
+    "**/*.ipynb",
+]
+search-path = ["stubs"]

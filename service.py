@@ -1,0 +1,79 @@
+"""
+BDIX Kodi service entry point.
+
+Runs as a background service (xbmc.service extension). Indexes configured
+BDIX h5ai servers on a recurring schedule and populates the local library
+database so Kodi library clicks route through this addon for playback.
+
+Pure scheduling logic lives in resources.lib.core.schedule (unit-tested).
+Indexing cycle execution lives in resources.lib.scrape.service_cycle.
+This file handles the Kodi-specific Monitor loop and settings integration.
+"""
+
+import xbmc
+import xbmcaddon
+import xbmcvfs
+
+from resources.lib.core.schedule import (
+    interval_to_seconds,
+    is_scrape_due,
+    parse_interval_setting,
+)
+from resources.lib.scrape.service_cycle import run_indexing_cycle
+
+ADDON = xbmcaddon.Addon()
+ADDON_ID = ADDON.getAddonInfo("id")
+DB_PATH = xbmcvfs.translatePath("special://temp/plugin.video.bdix")
+
+
+def main():
+    auto_indexing = ADDON.getSetting("auto_scrape") == "true"
+    index_on_start = ADDON.getSetting("scrape_on_start") == "true"
+
+    interval_type, interval_value = parse_interval_setting(
+        ADDON.getSetting("scrape_interval_type") or "hours",
+        ADDON.getSetting("scrape_interval_value") or 6,
+    )
+    interval_seconds = interval_to_seconds(interval_type, interval_value)
+
+    # First-pass indexing on start if enabled and never indexed before
+    last_index = ADDON.getSetting("last_scrape") or ""
+    if index_on_start and not last_index:
+        xbmc.log("BDIX service: first start, running initial indexing", xbmc.LOGDEBUG)
+        try:
+            run_indexing_cycle(ADDON, DB_PATH)
+        except Exception as exc:  # pragma: no cover - defensive
+            xbmc.log(
+                f"BDIX service: initial indexing failed: {exc}", xbmc.LOGERROR
+            )
+
+    # Main service loop
+    monitor = xbmc.Monitor()
+    while not monitor.abortRequested():
+        # Wait for the interval, or until Kodi requests abort
+        if monitor.waitForAbort(interval_seconds if interval_seconds > 0 else 3600):
+            break
+
+        if not auto_indexing:
+            continue
+
+        due, reason = is_scrape_due(
+            ADDON.getSetting("last_scrape") or "",
+            interval_type,
+            interval_value,
+        )
+        xbmc.log(f"BDIX service: indexing check - {reason}", xbmc.LOGDEBUG)
+
+        if due:
+            try:
+                run_indexing_cycle(ADDON, DB_PATH)
+            except Exception as exc:  # pragma: no cover - defensive
+                xbmc.log(
+                    f"BDIX service: indexing cycle failed: {exc}", xbmc.LOGERROR
+                )
+
+    xbmc.log("BDIX service: stopping", xbmc.LOGDEBUG)
+
+
+if __name__ == "__main__":
+    main()
