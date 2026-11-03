@@ -226,6 +226,38 @@ class DatabaseManager:
                 )
         return results
 
+    def get_sources_for_movie(self, movie_id):
+        """Return all sources (server, path, url, quality) for a movie across years."""
+        self._ensure_dirs()
+        results = []
+        movie_years, _ = self._scan_existing_dbs()
+        for year in sorted(movie_years):
+            try:
+                db = self.get_movie_db(year)
+                results.extend(db.get_sources_for_movie(movie_id))
+            except sqlite3.Error as exc:
+                xbmc.log(
+                    f"BDIX DBManager: get_sources_for_movie failed for year {year}: {exc}",
+                    xbmc.LOGWARNING,
+                )
+        return results
+
+    def get_sources_by_url(self, url):
+        """Return sources (server, path, url, quality) matching a URL across years."""
+        self._ensure_dirs()
+        results = []
+        movie_years, _ = self._scan_existing_dbs()
+        for year in sorted(movie_years):
+            try:
+                db = self.get_movie_db(year)
+                results.extend(db.get_sources_by_url(url))
+            except sqlite3.Error as exc:
+                xbmc.log(
+                    f"BDIX DBManager: get_sources_by_url failed for year {year}: {exc}",
+                    xbmc.LOGWARNING,
+                )
+        return results
+
     def update_movie_source_url(self, old_url, new_url):
         """Update a source URL across all movie year databases."""
         self._ensure_dirs()

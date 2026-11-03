@@ -292,6 +292,34 @@ class MovieDatabase(_BaseDB):
         )
         return [dict(row) for row in cur.fetchall()]
 
+    def get_sources_for_movie(self, movie_id):
+        """Return all sources for a movie, ordered by rank then id."""
+        cur = self.connection.cursor()
+        cur.execute(
+            """
+            SELECT server, path, url, quality
+            FROM sources
+            WHERE movie_id=?
+            ORDER BY rank DESC, id ASC
+            """,
+            (movie_id,),
+        )
+        return [dict(row) for row in cur.fetchall()]
+
+    def get_sources_by_url(self, url):
+        """Return sources (server, path, url, quality) matching a URL."""
+        cur = self.connection.cursor()
+        cur.execute(
+            """
+            SELECT server, path, url, quality
+            FROM sources
+            WHERE url=?
+            ORDER BY rank DESC, id ASC
+            """,
+            (url,),
+        )
+        return [dict(row) for row in cur.fetchall()]
+
     def update_source_url(self, old_url, new_url):
         cur = self.connection.cursor()
         cur.execute("UPDATE sources SET url=? WHERE url=?", (new_url, old_url))

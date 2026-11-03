@@ -12,10 +12,15 @@ def test_provider_loader_registers_plugins():
     assert "DhakaFlixAnimePlugin" in plugins
 
 
-def test_registry_get_plugin_for_url_returns_plugin(http_client):
-    plugin = registry.get_plugin_for_url(http_client, "http://172.16.50.7/x/")
-    assert plugin is not None
-    assert plugin.name.startswith("dhakaflix")
+def test_registry_exposes_plugins_with_servers(http_client):
+    # Loop inversion: the pipeline iterates plugins x their own server;
+    # there is no URL-based plugin lookup (no get_plugin_for_url).
+    plugins = registry.get_plugins()
+    assert len(plugins) > 0
+    for plugin_class in plugins:
+        assert plugin_class.server is not None, f"{plugin_class.__name__} missing server"
+        plugin = plugin_class(http_client, plugin_class.server, server=plugin_class.server)
+        assert plugin.server == plugin_class.server
 
 
 def test_movies_plugin_tags_media_class_movie(http_client):
