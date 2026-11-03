@@ -6,10 +6,10 @@ from resources.lib.scrape.pipelines.universal_pipeline import run_universal_pipe
 
 def _movie_responses():
     return {
-        "http://172.16.50.7/BDIX-7/English%20Movies/": (True, t.H5AI_ROOT, None),
-        "http://172.16.50.7/BDIX-7/English%20Movies/(1957)/": (True, t.H5AI_YEAR_FOLDER, None),
-        "http://172.16.50.7/BDIX-7/English%20Movies/(1957)/12%20Angry%20Men%20(1957)%20720p/": (True, t.H5AI_MOVIE_FOLDER_720P, None),
-        "http://172.16.50.7/BDIX-7/English%20Movies/(1957)/Citizen%20Kane%20(1941)%201080p/": (True, t.H5AI_MOVIE_FOLDER_1080P, None),
+        "http://172.16.50.7/DHAKA-FLIX-7/English%20Movies/": (True, t.H5AI_ROOT, None),
+        "http://172.16.50.7/DHAKA-FLIX-7/English%20Movies/(1957)/": (True, t.H5AI_YEAR_FOLDER, None),
+        "http://172.16.50.7/DHAKA-FLIX-7/English%20Movies/(1957)/12%20Angry%20Men%20(1957)%20720p/": (True, t.H5AI_MOVIE_FOLDER_720P, None),
+        "http://172.16.50.7/DHAKA-FLIX-7/English%20Movies/(1957)/Citizen%20Kane%20(1941)%201080p/": (True, t.H5AI_MOVIE_FOLDER_1080P, None),
     }
 
 
@@ -20,7 +20,7 @@ def test_universal_pipeline_runs_without_crash(http_client, tmp_path):
     stats = run_universal_pipeline(
         http_client=http_client,
         db_manager=db,
-        servers=["http://172.16.50.7/BDIX-7/English%20Movies/"],
+        servers=["http://172.16.50.7/DHAKA-FLIX-7/English%20Movies/"],
     )
     db.close_all()
     assert stats["servers_scraped"] == 1
