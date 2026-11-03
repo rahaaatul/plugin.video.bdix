@@ -103,26 +103,26 @@ def _parse_episode_filename(filename):
 
 
 class BaseScraperPlugin(ABC):
-    def __init__(self, http_client, base_url):
+    def __init__(self, http_client, base_url, server=None):
         self.http = http_client
         self.base_url = base_url.rstrip("/") + "/"
-        self.servers = []
+        self.server = server or getattr(self.__class__, "server", None)
 
     @abstractmethod
     def crawl(self, path="") -> Generator[dict, None, None]:
-        pass
+        """Crawl from base_url + path and yield item dicts.
 
-    @abstractmethod
-    def broad_scan_folders(self, path="") -> Generator[dict, None, None]:
-        pass
-
-    @property
-    @abstractmethod
-    def name(self) -> str:
-        pass
+        path defaults to '' (root). Subpath parameters are reserved for
+        diagnostic scripts (e.g., doctor.py) to trigger localized data repair.
+        The pipeline always calls crawl('').
+        """
 
     def can_handle(self, url: str) -> bool:
         return True
+
+    @property
+    def name(self) -> str:
+        return getattr(self.__class__, "name", None)
 
     def _normalise(self, url):
         from urllib.parse import urlparse

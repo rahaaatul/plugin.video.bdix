@@ -484,6 +484,10 @@ class H5aiCrawler(BaseScraperPlugin):
     # Broad scan (folder listing only, no deep crawl)
     # ------------------------------------------------------------------
 
+    def crawl(self, path=""):
+        """Default crawl: delegates to crawl_movies. Override in subclasses for TV-style crawling."""
+        yield from self.crawl_movies(path)
+
     def broad_scan_folders(self, path=""):
         """
         Broad scan: list only immediate subfolders of base_url + path,
