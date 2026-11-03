@@ -251,7 +251,31 @@ class MovieDatabase(_BaseDB):
             return result
         return None
 
-    def list_movies(self):
+    def list_movies(self, title=None, year=None, limit=None):
+        """Return movies, optionally filtered by title (LIKE) and/or year.
+
+        Filtering is pushed down to SQL so the SQLite engine (C-compiled)
+        does the work instead of loading rows into Python memory.  This
+        keeps memory allocation minimal on low-power Kodi hardware.
+        """
+        conditions = []
+        params = []
+        if title is not None:
+            conditions.append("m.title LIKE ?")
+            params.append("%" + str(title) + "%")
+        if year is not None:
+            conditions.append("m.year = ?")
+            params.append(year)
+
+        where_clause = ""
+        if conditions:
+            where_clause = " WHERE " + " AND ".join(conditions)
+
+        limit_clause = ""
+        if limit is not None:
+            limit_clause = " LIMIT ?"
+            params.append(int(limit))
+
         cur = self.connection.cursor()
         cur.execute(
             """
@@ -264,8 +288,12 @@ class MovieDatabase(_BaseDB):
                     ORDER BY s.rank DESC, s.id ASC LIMIT 1) AS source_url,
                    (SELECT s.quality FROM sources s WHERE s.movie_id = m.id
                     ORDER BY s.rank DESC, s.id ASC LIMIT 1) AS source_quality
-            FROM movies m ORDER BY m.title
+            FROM movies m
             """
+            + where_clause
+            + " ORDER BY m.title"
+            + limit_clause,
+            tuple(params),
         )
         return [dict(row) for row in cur.fetchall()]
 

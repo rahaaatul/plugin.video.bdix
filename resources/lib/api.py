@@ -27,12 +27,13 @@ class BDIXApi:
             db_manager = DatabaseManager()
         self.db = db_manager
 
-    def list_movies(self, year=None, limit=100):
-        """Return list of movie dicts, optionally filtered by year."""
-        results = self.db.list_movies()
-        if year is not None:
-            results = [m for m in results if m.get("year") == year]
-        return results[:limit]
+    def list_movies(self, year=None, limit=100, title=None):
+        """Return list of movie dicts, optionally filtered by year and/or title.
+
+        Filtering is pushed down to SQL (WHERE year=? / title LIKE ?) so
+        the SQLite engine does the work and Python memory stays minimal.
+        """
+        return self.db.list_movies(title=title, year=year, limit=limit)
 
     def get_movie(self, tmdb_id=None, tvdb_id=None, id=None):
         """Return a movie dict (with embedded sources) by tmdb_id/tvdb_id/id."""
@@ -52,11 +53,8 @@ class BDIXApi:
         raise ValueError("Either movie_id or url must be provided")
 
     def search(self, query, limit=50):
-        """Search movies by title (case-insensitive substring)."""
-        results = self.db.list_movies()
-        q = query.lower()
-        results = [m for m in results if q in m.get("title", "").lower()]
-        return results[:limit]
+        """Search movies by title (case-insensitive substring via SQL LIKE)."""
+        return self.db.list_movies(title=query, limit=limit)
 
 
 __all__ = ["BDIXApi"]

@@ -19,8 +19,19 @@ def update_movie_metadata(item, http_client, tmdb_client=None, addon=None):
     filename = unquote(parsed.path.rsplit("/", 1)[-1])
     path_year = item.get("year") or _extract_path_year(item.get("path", ""))
     title, year, _conf = match_filename(filename, path_year=path_year)
+
+    # Resolve the active API key up front so the cache key can include it;
+    # this invalidates cached entries instantly if a user updates their
+    # tokens in the addon settings screen.
+    if tmdb_client is not None and getattr(tmdb_client, "api_key", None):
+        _api_key = tmdb_client.api_key
+    else:
+        from resources.lib.core.settings import get_tmdb_api_key
+
+        _api_key = get_tmdb_api_key(addon)
+
     if title:
-        cache_key = (title, year)
+        cache_key = (title, year, hash(_api_key))
         if cache_key in _MOVIE_CACHE:
             return _MOVIE_CACHE[cache_key]
     if tmdb_client is None:
@@ -126,7 +137,7 @@ def update_movie_metadata(item, http_client, tmdb_client=None, addon=None):
         "uniqueids": uniqueids,
     }
     if title:
-        _MOVIE_CACHE[(title, year)] = _result
+        _MOVIE_CACHE[cache_key] = _result
     return _result
 
 

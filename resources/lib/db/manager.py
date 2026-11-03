@@ -145,20 +145,30 @@ class DatabaseManager:
 
     # --- Movie operations across all years ---
 
-    def list_movies(self):
-        """Return all movies from all year databases."""
+    def list_movies(self, title=None, year=None, limit=None):
+        """Return movies from all year databases, optionally filtered.
+
+        ``title`` is matched with a SQL ``LIKE`` (case-insensitive on
+        SQLite's default ASCII collation) and ``year`` restricts to that
+        year's shard.  Filtering happens in SQL to keep Python memory
+        allocation minimal on low-power Kodi hardware.
+        """
         self._ensure_dirs()
         results = []
         movie_years, _ = self._scan_existing_dbs()
-        for year in sorted(movie_years):
+        if year is not None:
+            movie_years = [y for y in movie_years if y == year]
+        for y in sorted(movie_years):
             try:
-                db = self.get_movie_db(year)
-                results.extend(db.list_movies())
+                db = self.get_movie_db(y)
+                results.extend(db.list_movies(title=title, year=year, limit=limit))
             except sqlite3.Error as exc:
                 xbmc.log(
-                    f"BDIX DBManager: list_movies failed for year {year}: {exc}",
+                    f"BDIX DBManager: list_movies failed for year {y}: {exc}",
                     xbmc.LOGWARNING,
                 )
+        if limit is not None:
+            results = results[:limit]
         return results
 
     def get_movie(self, tmdb_id=None, tvdb_id=None, id=None):

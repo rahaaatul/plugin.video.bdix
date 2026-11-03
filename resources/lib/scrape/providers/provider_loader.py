@@ -53,7 +53,7 @@ def load_providers():
 
         if modules is None:
             modules = [
-                {"id": p.stem, "enabled": True, "servers": []}
+                {"id": p.stem, "enabled": True, "server": None}
                 for p in sorted(provider_dir.glob("*.py"))
                 if p.stem not in ("__init__", "base", "crawler")
             ]
