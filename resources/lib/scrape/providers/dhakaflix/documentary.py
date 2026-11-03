@@ -26,5 +26,3 @@ class DhakaFlixDocumentaryPlugin(H5aiCrawler):
                 continue
             yield item
 
-    def broad_scan_folders(self, path=""):
-        yield from super().broad_scan_folders(path)

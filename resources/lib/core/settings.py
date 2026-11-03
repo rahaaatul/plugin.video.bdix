@@ -50,3 +50,58 @@ def pseudo_id(text: str) -> int:
     when a real TMDB/TVDB id is unavailable.
     """
     return -abs(int(hashlib.md5(text.encode()).hexdigest()[:8], 16))
+
+
+# Hidden default API keys (verified via reference addons)
+HIDDEN_TMDB_KEY = "f090bb54758cabf231fb605d3e3e0468"
+HIDDEN_TVDB_KEY = "edae60dc-1b44-4bac-8db7-65c0aaf5258b"
+HIDDEN_TVDB_PIN = "51bdbd35-bcd5-40d9-9bc3-788e24454baf"
+HIDDEN_FANARTTV_KEY = "384afe262ee0962545a752ff340e3ce4"
+
+
+def get_tmdb_api_key(addon=None):
+    """Resolve TMDB API key: user override or hidden default."""
+    if addon is not None:
+        try:
+            user_key = addon.getSetting("tmdb_api_key")
+            if user_key:
+                return user_key
+        except OSError:
+            pass
+    return HIDDEN_TMDB_KEY
+
+
+def get_tvdb_api_key(addon=None):
+    """Resolve TVDB API key: user override or hidden default."""
+    if addon is not None:
+        try:
+            user_key = addon.getSetting("tvdb_api_key")
+            if user_key:
+                return user_key
+        except OSError:
+            pass
+    return HIDDEN_TVDB_KEY
+
+
+def get_tvdb_api_pin(addon=None):
+    """Resolve TVDB API pin: user override or hidden default."""
+    if addon is not None:
+        try:
+            user_pin = addon.getSetting("tvdb_api_pin")
+            if user_pin:
+                return user_pin
+        except OSError:
+            pass
+    return HIDDEN_TVDB_PIN
+
+
+def get_fanarttv_api_key(addon=None):
+    """Resolve FanartTV API key: user override or hidden default."""
+    if addon is not None:
+        try:
+            user_key = addon.getSetting("fanarttv_api_key")
+            if user_key:
+                return user_key
+        except OSError:
+            pass
+    return HIDDEN_FANARTTV_KEY

@@ -1,6 +1,5 @@
 """DhakaFlix awards provider (loose year-match show folders, videos directly)."""
 import re
-from typing import Generator
 from urllib.parse import unquote, urlparse
 
 from resources.lib.scrape.providers.dhakaflix.crawler import (
@@ -72,5 +71,3 @@ class DhakaFlixAwardsPlugin(H5aiCrawler):
             child_url = self._normalise(f["absolute_url"])
             yield from self._crawl(child_url, state, max_shows, max_seasons, visited)
 
-    def broad_scan_folders(self, path=""):
-        yield from super().broad_scan_folders(path)

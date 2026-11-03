@@ -20,8 +20,12 @@ TMDB_BACKDROP_SIZE = "original"
 class TMDBClient(_BaseClient):
     """TMDB v3 API client — mirrors the official Kodi metadata scraper."""
 
-    def __init__(self, language="en", search_language=""):
-        super().__init__(TMDB_BASE_URL, TMDB_API_KEY, language, search_language)
+    def __init__(self, language="en", search_language="", api_key=None, addon=None):
+        if api_key is None:
+            from resources.lib.core.settings import get_tmdb_api_key
+            api_key = get_tmdb_api_key(addon)
+        super().__init__(TMDB_BASE_URL, api_key, language, search_language)
+        
         self._image_base = None
         self._config_fetched_at = 0.0
 
@@ -34,7 +38,7 @@ class TMDBClient(_BaseClient):
         ):
             try:
                 config = self._get(
-                    TMDB_BASE_URL + "/configuration", params={"api_key": TMDB_API_KEY}
+                    TMDB_BASE_URL + "/configuration", params={"api_key": self.api_key}
                 )
                 if config and config.get("images"):
                     self._image_base = config["images"].get(
@@ -73,7 +77,7 @@ class TMDBClient(_BaseClient):
         params = {"query": title}
         if year:
             params["year"] = str(year)
-        params["api_key"] = TMDB_API_KEY
+        params["api_key"] = self.api_key
         if self.language:
             params["language"] = self.language
 
@@ -105,7 +109,7 @@ class TMDBClient(_BaseClient):
             xbmc.log(f"BDIX META: TMDB get_movie_details id={tmdb_id}", xbmc.LOGDEBUG)
         params = {
             "append_to_response": "trailers,images,releases,credits,keywords",
-            "api_key": TMDB_API_KEY,
+            "api_key": self.api_key,
         }
         if self.language:
             params["language"] = self.language

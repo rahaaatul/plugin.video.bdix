@@ -6,10 +6,9 @@ from resources.lib.scrape.providers import registry
 def _collect_servers():
     servers = []
     for plugin_class in registry.get_plugins():
-        srvs = getattr(plugin_class, "servers", []) or []
-        for s in srvs:
-            if s not in servers:
-                servers.append(s)
+        srv = getattr(plugin_class, "server", None)
+        if srv and srv not in servers:
+            servers.append(srv)
     return servers
 
 

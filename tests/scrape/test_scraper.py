@@ -5,7 +5,9 @@ Tests use a fake HTTP client that returns canned h5ai HTML, so no network
 calls are made.
 """
 
-from resources.lib.scrape.providers.dhakaflix.english_movies import DhakaFlixEnglishMoviesPlugin as H5aiScraper
+from resources.lib.scrape.providers.dhakaflix.english_movies import (
+    DhakaFlixEnglishMoviesPlugin as H5aiScraper,
+)
 
 H5AI_ROOT = """<!DOCTYPE html><html><body>
 <div id="fallback"><table>

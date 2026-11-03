@@ -25,8 +25,8 @@ from urllib.parse import quote, unquote
 
 from resources.lib.core.http import HttpClient
 from resources.lib.core.library import _parse_artwork, movie_to_item, select_source
-from resources.lib.core.matcher import match_filename
 from resources.lib.core.schedule import is_scrape_due
+from resources.lib.core.servers import SERVERS as _all_servers
 from resources.lib.core.settings import (
     get_setting as _get_setting,
 )
@@ -34,15 +34,7 @@ from resources.lib.core.settings import (
     get_setting_int as _get_setting_int,
 )
 from resources.lib.db.manager import DatabaseManager
-from resources.lib.scrape.pipelines.universal_pipeline import run_universal_pipeline as run_scrape
-from resources.lib.scrape.pipelines.universal_pipeline import (
-    run_universal_pipeline as run_scrape_all,
-)
-from resources.lib.scrape.pipelines.universal_pipeline import (
-    run_universal_pipeline as run_scrape_tv,
-)
-from resources.lib.scrape.providers import get_movie_servers as _prov_movie_servers
-from resources.lib.scrape.providers import get_tv_servers as _prov_tv_servers
+from resources.lib.scrape.pipelines.universal_pipeline import run_universal_pipeline
 
 ADDON = xbmcaddon.Addon()
 ADDON_ID = ADDON.getAddonInfo("id")
@@ -101,13 +93,8 @@ def get_database():
 
 
 def get_servers():
-    """Return movie server URLs sourced from providers."""
-    return list(_prov_movie_servers())
-
-
-def get_tv_servers():
-    """Return TV show server URLs sourced from providers."""
-    return list(_prov_tv_servers())
+    """Return all server URLs sourced from providers."""
+    return list(_all_servers)
 
 
 def _mark_scrape_complete(stats):
@@ -231,14 +218,14 @@ def index(addon_handle, base_url):
         def abort_cb():
             return monitor.abortRequested()
 
-        log("index(): calling run_scrape()")
+        log("index(): calling run_universal_pipeline()")
         ADDON.setSetting("scrape_in_progress", "true")
         try:
-            stats = run_scrape(
+            stats = run_universal_pipeline(
                 http_client=http_client,
                 db_manager=db_manager,
                 servers=servers,
-                matcher=match_filename,
+                addon=ADDON,
                 limit=limit,
                 progress_callback=None,
                 abort=abort_cb,
@@ -247,27 +234,19 @@ def index(addon_handle, base_url):
             db_manager.close_all()
             ADDON.setSetting("scrape_in_progress", "false")
 
-        movie_stats = stats.get(
-            "movie_stats",
-            {
-                "servers_scraped": 0,
-                "videos_found": 0,
-                "movies_stored": 0,
-                "sources_added": 0,
-                "errors": [],
-            },
-        )
         xbmcgui.Dialog().notification(
             ADDON_NAME,
-            "Indexing complete: {} movies, {} sources".format(
-                movie_stats["movies_stored"], movie_stats["sources_added"]  # pyrefly: ignore[bad-index]
+            "Indexing complete: {} movies, {} shows, {} sources".format(
+                stats.get("movies_stored", 0),
+                stats.get("shows_found", 0),
+                stats.get("sources_added", 0),
             ),
             xbmcgui.NOTIFICATION_INFO,
             5000,
         )
-        for err in movie_stats.get("errors", []):  # pyrefly: ignore[missing-attribute, not-iterable]
-            xbmc.log(f"BDIX movie indexing error: {err}", xbmc.LOGERROR)
-        _mark_scrape_complete(movie_stats)
+        for err in stats.get("errors", []):
+            xbmc.log(f"BDIX indexing error: {err}", xbmc.LOGERROR)
+        _mark_scrape_complete(stats)
         browse_movies(addon_handle, base_url)
         return
 
@@ -279,11 +258,11 @@ def index(addon_handle, base_url):
                 progress["percent"] = min(100, servers_scraped * 100 // len(servers))
 
         try:
-            stats = run_scrape(
+            stats = run_universal_pipeline(
                 http_client=http_client,
                 db_manager=db_manager,
                 servers=servers,
-                matcher=match_filename,
+                addon=ADDON,
                 limit=limit,
                 progress_callback=progress_cb,
                 abort=abort_cb,
@@ -355,13 +334,10 @@ def _run_background_index(addon_handle, base_url):
     # use xbmc.Monitor().abortRequested() instead.
     monitor = xbmc.Monitor()
 
-    movie_servers = get_servers()
-    tv_servers = get_tv_servers()
+    servers = get_servers()
     http_client = HttpClient(delay=get_setting_int("request_delay", 0))
     db_manager = get_database()
-    log(
-        f"_run_background_index(): movie_servers={movie_servers} tv_servers={tv_servers} db_path={DB_PATH}"
-    )
+    log(f"_run_background_index(): servers={servers} db_path={DB_PATH}")
 
     # Track cumulative counts to compute deltas per progress callback.
     progress = {
@@ -383,18 +359,6 @@ def _run_background_index(addon_handle, base_url):
         except OSError as exc:
             xbmc.log(f"BDIX: live notification failed: {exc}", xbmc.LOGWARNING)
 
-    def _movie_progress_cb(
-        servers_scraped,
-        videos_found,
-        movies_stored,
-        sources_added,
-        title=None,
-        year=None,
-    ):
-        progress["movies_stored"] = movies_stored
-        if title:
-            _notify_new_movie(title, year)
-
     def _notify_new_show(show_title, season, episode):
         """Show a notification for each TV episode added."""
         try:
@@ -410,19 +374,21 @@ def _run_background_index(addon_handle, base_url):
         except OSError as exc:
             xbmc.log(f"BDIX: live notification failed: {exc}", xbmc.LOGWARNING)
 
-    def _tv_progress_cb(
+    def progress_cb(
         servers_scraped,
-        shows_found,
-        seasons_added,
-        episodes_stored,
+        videos_found,
+        movies_stored,
+        sources_added,
+        title=None,
+        year=None,
         show_title=None,
         season=None,
         episode=None,
     ):
-        progress["shows_found"] = shows_found
-        progress["episodes_stored"] = episodes_stored
-        if show_title:
-            _notify_new_show(show_title, season, episode)
+        progress["movies_stored"] = movies_stored
+        if title:
+            _notify_new_movie(title, year)
+        # Note: show notifications handled via unified stats in thread
 
     def abort_cb():
         return monitor.abortRequested()
@@ -433,17 +399,16 @@ def _run_background_index(addon_handle, base_url):
         ADDON.setSetting("scrape_complete", "false")
         ADDON.setSetting("scrape_in_progress", "true")
         try:
-            stats = run_scrape_all(
+            stats = run_universal_pipeline(
                 http_client=http_client,
                 db_manager=db_manager,
-                movie_servers=movie_servers,
-                tv_servers=tv_servers,
-                matcher=match_filename,
+                servers=servers,
+                addon=ADDON,
                 limit=limit,
-                progress_callback=None,
+                progress_callback=progress_cb,
+                movie_progress_callback=progress_cb,
+                tv_progress_callback=None,
                 abort=abort_cb,
-                movie_progress_callback=_movie_progress_cb,
-                tv_progress_callback=_tv_progress_cb,
             )
         finally:
             db_manager.close_all()
@@ -454,54 +419,35 @@ def _run_background_index(addon_handle, base_url):
             return
 
         # Determine if scrape completed successfully (no fatal errors)
-        movie_stats = stats.get(
-            "movie_stats",
-            {
-                "servers_scraped": 0,
-                "videos_found": 0,
-                "movies_stored": 0,
-                "sources_added": 0,
-                "errors": [],
-            },
-        )
-        tv_stats = stats.get(
-            "tv_stats",
-            {
-                "servers_scraped": 0,
-                "shows_found": 0,
-                "seasons_added": 0,
-                "episodes_stored": 0,
-                "errors": [],
-            },
-        )
-
-        scrape_complete = not movie_stats.get("errors") and not tv_stats.get("errors")
+        scrape_complete = not stats.get("errors")
         ADDON.setSetting("scrape_complete", "true" if scrape_complete else "false")
 
         if scrape_complete:
             ADDON.setSetting("last_scrape", str(time.time()))
 
+        movies_stored = stats.get("movies_stored", 0)
+        shows_found = stats.get("shows_found", 0)
+        episodes_stored = stats.get("episodes_stored", 0)
+
         xbmc.log(
             "BDIX: background indexing done: {} movies, {} shows, {} episodes".format(
-                movie_stats["movies_stored"],
-                tv_stats["shows_found"],
-                tv_stats["episodes_stored"],
+                movies_stored,
+                shows_found,
+                episodes_stored,
             ),
             xbmc.LOGDEBUG,
         )
 
-        for err in movie_stats.get("errors", []):  # pyrefly: ignore[missing-attribute, not-iterable]
+        for err in stats.get("errors", []):
             xbmc.log(f"BDIX background indexing error: {err}", xbmc.LOGERROR)
-        for err in tv_stats.get("errors", []):  # pyrefly: ignore[missing-attribute, not-iterable]
-            xbmc.log(f"BDIX background TV indexing error: {err}", xbmc.LOGERROR)
 
         # Final completion notification with totals.
         xbmcgui.Dialog().notification(
             ADDON_NAME,
             "Background indexing complete: {} movies, {} shows, {} episodes".format(
-                movie_stats["movies_stored"],
-                tv_stats["shows_found"],
-                tv_stats["episodes_stored"],
+                movies_stored,
+                shows_found,
+                episodes_stored,
             ),
             xbmcgui.NOTIFICATION_INFO,
             10000,
@@ -686,7 +632,7 @@ def browse(addon_handle, base_url):
     shows_item.setProperty("IsFolder", "true")
     shows_item.setArt({"icon": shows_icon, "thumb": shows_icon, "poster": shows_icon})
     # Context menu: update shows database
-    update_tv_url = build_url(base_url, action="index_tv")
+    update_tv_url = build_url(base_url, action="index")
     shows_item.addContextMenuItems(
         [("Update Shows Database", f"RunPlugin({update_tv_url})")]
     )
@@ -1157,199 +1103,6 @@ def play_episode(addon_handle, show_tmdb_id_str, season_str, episode_str):
     xbmcplugin.setResolvedUrl(addon_handle, True, listitem)
 
 
-def index_tv(addon_handle, base_url):
-    """Manual TV index action: crawl all TV servers, populate DB, then browse TV."""
-    log(f"index_tv() called: base_url={base_url}")
-    limit = get_setting_int("scrape_limit", 0)
-
-    servers = get_tv_servers()
-    http_client = HttpClient(delay=get_setting_int("request_delay", 0))
-    db_manager = get_database()
-
-    if addon_handle == -1:
-        # Script mode: run synchronously so the scrape completes before exit.
-        monitor = xbmc.Monitor()
-
-        def abort_cb():
-            return monitor.abortRequested()
-
-        try:
-            stats = run_scrape_tv(
-                http_client=http_client,
-                db_manager=db_manager,
-                servers=servers,
-                matcher=None,
-                limit=limit,
-                progress_callback=None,
-                abort=abort_cb,
-            )
-        finally:
-            db_manager.close_all()
-            ADDON.setSetting("scrape_in_progress", "false")
-
-        tv_stats = stats.get(
-            "tv_stats",
-            {
-                "servers_scraped": 0,
-                "shows_found": 0,
-                "seasons_added": 0,
-                "episodes_stored": 0,
-                "errors": [],
-            },
-        )
-        xbmcgui.Dialog().notification(
-            ADDON_NAME,
-            "TV Indexing complete: {} shows, {} episodes".format(
-                tv_stats["shows_found"], tv_stats["episodes_stored"]  # pyrefly: ignore[bad-index]
-            ),
-            xbmcgui.NOTIFICATION_INFO,
-            5000,
-        )
-        for err in tv_stats.get("errors", []):  # pyrefly: ignore[missing-attribute, not-iterable]
-            xbmc.log(f"BDIX TV indexing error: {err}", xbmc.LOGERROR)
-        _mark_scrape_complete(tv_stats)
-        browse_tvshows(addon_handle, base_url)
-        return
-
-    def thread_target(abort_cb, progress, result):
-        def progress_cb(servers_scraped, shows_found, seasons_added, episodes_stored):
-            if episodes_stored > 0 and shows_found > 0:
-                progress["percent"] = min(
-                    100, int(episodes_stored * 100 / max(shows_found * 10, 1))
-                )
-            elif servers:
-                progress["percent"] = min(100, servers_scraped * 100 // len(servers))
-
-        try:
-            stats = run_scrape_tv(
-                http_client=http_client,
-                db_manager=db_manager,
-                servers=servers,
-                matcher=None,
-                limit=limit,
-                progress_callback=progress_cb,
-                abort=abort_cb,
-            )
-        finally:
-            db_manager.close_all()
-            ADDON.setSetting("scrape_in_progress", "false")
-        result["stats"] = stats
-
-    _run_indexing_with_progress(
-        "Indexing TV servers...",
-        thread_target,
-        {
-            "servers_scraped": 0,
-            "shows_found": 0,
-            "seasons_added": 0,
-            "episodes_stored": 0,
-            "errors": [],
-        },
-        notification_msg="TV Indexing complete: %d shows, %d episodes",
-        on_complete=lambda stats: browse_tvshows(addon_handle, base_url),
-    )
-
-
-def index_all(addon_handle, base_url):
-    """Manual index action: crawl movie AND TV servers in parallel threads.
-
-    Each pipeline processes items sequentially (one-by-one) within itself,
-    but both pipelines run concurrently so all servers are crawled at once.
-    Progress dialog shows combined progress from both pipelines.
-    """
-    log(f"index_all() called: base_url={base_url}")
-    limit = get_setting_int("scrape_limit", 0)
-
-    movie_servers = get_servers()
-    tv_servers = get_tv_servers()
-    http_client = HttpClient(delay=get_setting_int("request_delay", 0))
-    db_manager = get_database()
-
-    def thread_target(abort_cb, progress, result):
-        def progress_cb(movie_stats, tv_stats):
-            # Combined progress: movies weighted 50%, TV weighted 50%
-            movie_pct = 0
-            tv_pct = 0
-            if movie_stats["videos_found"] > 0:
-                movie_pct = int(
-                    movie_stats["movies_stored"] * 100 / movie_stats["videos_found"]
-                )
-            elif movie_stats["servers_scraped"] > 0:
-                movie_pct = min(100, movie_stats["servers_scraped"] * 50)
-
-            if tv_stats["episodes_stored"] > 0 and tv_stats["shows_found"] > 0:
-                tv_pct = int(
-                    tv_stats["episodes_stored"]
-                    * 100
-                    / max(tv_stats["shows_found"] * 10, 1)
-                )
-            elif tv_stats["servers_scraped"] > 0:
-                tv_pct = min(100, tv_stats["servers_scraped"] * 50)
-
-            progress["total_percent"] = min(100, (movie_pct + tv_pct) // 2)
-            progress["movies"] = movie_stats["movies_stored"]
-            progress["tv"] = tv_stats["episodes_stored"]
-
-        try:
-            stats = run_scrape_all(
-                http_client=http_client,
-                db_manager=db_manager,
-                movie_servers=movie_servers,
-                tv_servers=tv_servers,
-                matcher=match_filename,
-                limit=limit,
-                progress_callback=progress_cb,
-                abort=abort_cb,
-            )
-        finally:
-            db_manager.close_all()
-            ADDON.setSetting("scrape_in_progress", "false")
-        result["stats"] = stats
-
-    result = _run_indexing_with_progress(
-        "Indexing all servers...",
-        thread_target,
-        {},
-    )
-
-    stats = result.get("stats", {})
-    movie_stats = stats
-    tv_stats = stats.get(
-        "tv_stats",
-        {
-            "servers_scraped": 0,
-            "shows_found": 0,
-            "seasons_added": 0,
-            "episodes_stored": 0,
-            "errors": [],
-        },
-    )
-
-    # Show combined summary
-    xbmcgui.Dialog().notification(
-        ADDON_NAME,
-        "Indexing complete: {} movies, {} shows, {} episodes".format(
-            movie_stats["movies_stored"],
-            tv_stats["shows_found"],
-            tv_stats["episodes_stored"],
-        ),
-        xbmcgui.NOTIFICATION_INFO,
-        5000,
-    )
-
-    for err in movie_stats.get("errors", []):
-        xbmc.log(f"BDIX movie indexing error: {err}", xbmc.LOGERROR)
-    for err in tv_stats.get("errors", []):
-        xbmc.log(f"BDIX TV indexing error: {err}", xbmc.LOGERROR)
-    _mark_scrape_complete(
-        {
-            "errors": movie_stats.get("errors", []) + tv_stats.get("errors", []),
-        }
-    )
-
-    # After index, show movie browse (user can then browse TV separately)
-    browse_movies(addon_handle, base_url)
-
 
 def main():
     addon_handle = int(sys.argv[1])
@@ -1380,14 +1133,8 @@ def main():
     elif action == "index":
         index(addon_handle, base_url)
 
-    elif action == "index_tv":
-        index_tv(addon_handle, base_url)
-
     elif action == "browse_movies":
         browse_movies(addon_handle, base_url)
-
-    elif action == "index_all":
-        index_all(addon_handle, base_url)
 
     elif action == "doctor":
         from resources.lib.doctor import run_doctor

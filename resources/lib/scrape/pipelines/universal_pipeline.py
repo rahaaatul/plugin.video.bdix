@@ -175,7 +175,7 @@ def run_universal_pipeline(
                     season = item.get("season")
                     episode = item.get("episode")
 
-                    show_meta = update_show_metadata(item, http_client)
+                    show_meta = update_show_metadata(item, http_client, addon=addon)
                     if show_meta is None:
                         continue
 
@@ -294,7 +294,7 @@ def run_universal_pipeline(
                     # Movie processing
                     stats["videos_found"] += 1
 
-                    meta = update_movie_metadata(item, http_client, tmdb_client=tmdb_client)
+                    meta = update_movie_metadata(item, http_client, tmdb_client=tmdb_client, addon=addon)
                     if meta is None:
                         xbmc.log("BDIX: missing title, skipping item", xbmc.LOGWARNING)
                         continue

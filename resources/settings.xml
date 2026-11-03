@@ -25,4 +25,38 @@
     <setting id="source_selection" type="labelenum" label="When multiple sources exist"
              default="auto_highest" values="auto_highest|auto_lowest|ask" />
   </category>
+
+  <category label="Providers">
+    <category label="DhakaFlix">
+      <setting id="provider.dhakaflix.english_movies" type="bool" label="English Movies" default="true" />
+      <setting id="provider.dhakaflix.english_movies_1080p" type="bool" label="English Movies (1080p)" default="true" />
+      <setting id="provider.dhakaflix.hindi_movies" type="bool" label="Hindi Movies" default="true" />
+      <setting id="provider.dhakaflix.south_indian_movies" type="bool" label="South Indian Movies" default="true" />
+      <setting id="provider.dhakaflix.hindi_dubbed_movies" type="bool" label="Hindi Dubbed Movies" default="true" />
+      <setting id="provider.dhakaflix.kolkata_bangla_movies" type="bool" label="Kolkata Bangla Movies" default="true" />
+      <setting id="provider.dhakaflix.animation_movies" type="bool" label="Animation Movies" default="true" />
+      <setting id="provider.dhakaflix.animation_movies_1080p" type="bool" label="Animation Movies (1080p)" default="true" />
+      <setting id="provider.dhakaflix.foreign_language_movies" type="bool" label="Foreign Language Movies" default="true" />
+      <setting id="provider.dhakaflix.imdb_top_250_movies" type="bool" label="IMDb Top-250 Movies" default="true" />
+      <setting id="provider.dhakaflix.3d_movies" type="bool" label="3D Movies" default="true" />
+      <setting id="provider.dhakaflix.anime" type="bool" label="Anime" default="true" />
+      <setting id="provider.dhakaflix.awards" type="bool" label="Awards" default="true" />
+      <setting id="provider.dhakaflix.tv_specials_shows" type="bool" label="TV Specials &amp; Shows" default="true" />
+      <setting id="provider.dhakaflix.documentary" type="bool" label="Documentary" default="true" />
+      <setting id="provider.dhakaflix.wwe" type="bool" label="WWE" default="true" />
+      <setting id="provider.dhakaflix.aew" type="bool" label="AEW" default="true" />
+      <setting id="provider.dhakaflix.tv_web_series" type="bool" label="TV Web Series" default="true" />
+      <setting id="provider.dhakaflix.korean_tv_web_series" type="bool" label="Korean TV &amp; Web Series" default="true" />
+    </category>
+  </category>
+
+  <category label="API Keys">
+    <setting id="tmdb_api_key" type="text" label="TMDB API Key (leave blank for default)" default="" visible="true" />
+    <setting id="tvdb_api_key" type="text" label="TVDB API Key (leave blank for default)" default="" visible="true" />
+    <setting id="fanarttv_api_key" type="text" label="FanartTV API Key (leave blank for default)" default="" visible="true" />
+    <setting id="tmdb_api_key_default" type="text" label="Hidden default TMDB key" default="f090bb54758cabf231fb605d3e3e0468" visible="false" />
+    <setting id="tvdb_api_key_default" type="text" label="Hidden default TVDB key" default="edae60dc-1b44-4bac-8db7-65c0aaf5258b" visible="false" />
+    <setting id="tvdb_api_pin_default" type="text" label="Hidden default TVDB pin" default="51bdbd35-bcd5-40d9-9bc3-788e24454baf" visible="false" />
+    <setting id="fanarttv_api_key_default" type="text" label="Hidden default FanartTV key" default="384afe262ee0962545a752ff340e3ce4" visible="false" />
+  </category>
 </settings>

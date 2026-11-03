@@ -1,6 +1,5 @@
 """PluginRegistry for provider plugins."""
 
-from urllib.parse import urlparse
 
 
 class PluginRegistry:

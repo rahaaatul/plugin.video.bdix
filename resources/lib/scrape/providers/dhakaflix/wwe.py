@@ -1,6 +1,5 @@
 """DhakaFlix WWE/AEW provider (year -> event -> videos)."""
 import re
-from typing import Generator
 from urllib.parse import unquote, urlparse
 
 from resources.lib.scrape.providers.base import _parse_show_folder_name_loose
@@ -83,5 +82,3 @@ class DhakaFlixWwePlugin(H5aiCrawler):
             else:
                 yield from self._crawl(child_url, state, max_shows, max_seasons, visited)
 
-    def broad_scan_folders(self, path=""):
-        yield from super().broad_scan_folders(path)

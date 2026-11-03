@@ -20,6 +20,7 @@ def run_indexing_cycle(addon, db_path):
         stats = run_universal_pipeline(
             http_client=http_client,
             db_manager=db,
+            addon=addon,
             limit=limit,
         )
         xbmc.log(

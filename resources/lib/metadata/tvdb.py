@@ -19,9 +19,13 @@ TVDB_IMAGE_BASE = "https://artworks.thetvdb.com"
 class TVDBClient(_BaseClient):
     """TVDb v4 API client — mirrors the official Kodi TVDB scrapers."""
 
-    def __init__(self, language="en", search_language=""):
-        super().__init__(TVDB_BASE_URL, TVDB_API_KEY, language, search_language)
+    def __init__(self, language="en", search_language="", api_key=None, api_pin=None, addon=None):
+        if api_key is None:
+            from resources.lib.core.settings import get_tvdb_api_key
+            api_key = get_tvdb_api_key(addon)
+        super().__init__(TVDB_BASE_URL, api_key, language, search_language)
         self._token = None
+        self._api_pin = api_pin
         self._token_fetched_at = 0.0
         self._token_ttl = 30 * 60  # Token expires after 30 minutes
 
@@ -30,7 +34,7 @@ class TVDBClient(_BaseClient):
         now = time.time()
         if self._token is None or now - self._token_fetched_at > self._token_ttl:
             try:
-                login_info = {"apikey": TVDB_API_KEY}
+                login_info = {"apikey": self.api_key}
                 ok, body, _error = self.http.post(
                     TVDB_BASE_URL + "/login",
                     json_data=login_info,

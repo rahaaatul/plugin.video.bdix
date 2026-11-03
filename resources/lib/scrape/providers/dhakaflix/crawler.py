@@ -485,7 +485,10 @@ class H5aiCrawler(BaseScraperPlugin):
     # ------------------------------------------------------------------
 
     def crawl(self, path=""):
-        """Default crawl: delegates to crawl_movies. Override in subclasses for TV-style crawling."""
+        """Default crawl: delegates to crawl_movies. Override in subclasses for TV-style crawling.
+
+        Note: ``path`` other than ``""`` is diagnostic-only and not used in production.
+        """
         yield from self.crawl_movies(path)
 
     def broad_scan_folders(self, path=""):

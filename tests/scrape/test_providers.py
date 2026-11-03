@@ -61,8 +61,6 @@ def test_documentaries_plugin_classes():
 
 def test_provider_local_catalog_override_supported():
     # loader prefers catalog.json when present
-    import json, tempfile, os
-    from pathlib import Path
     from resources.lib.scrape.providers import provider_loader
     # just ensure function exists
     assert hasattr(provider_loader, "load_providers")

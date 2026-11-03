@@ -11,7 +11,7 @@ _MOVIE_CACHE = {}
 _SHOW_CACHE = {}
 
 
-def update_movie_metadata(item, http_client, tmdb_client=None):
+def update_movie_metadata(item, http_client, tmdb_client=None, addon=None):
     """Return metadata dict for a movie item, or None if no title."""
     from urllib.parse import unquote, urlparse
 
@@ -23,7 +23,10 @@ def update_movie_metadata(item, http_client, tmdb_client=None):
         cache_key = (title, year)
         if cache_key in _MOVIE_CACHE:
             return _MOVIE_CACHE[cache_key]
-    tmdb = tmdb_client or TMDBClient()
+    if tmdb_client is None:
+        tmdb = TMDBClient(addon=addon)
+    else:
+        tmdb = tmdb_client
 
     if not title:
         return None
@@ -127,9 +130,12 @@ def update_movie_metadata(item, http_client, tmdb_client=None):
     return _result
 
 
-def update_show_metadata(item, http_client, meta_client=None):
+def update_show_metadata(item, http_client, meta_client=None, addon=None):
     """Return metadata dict for a show item, or None."""
-    meta = meta_client or MetadataClient()
+    if meta_client is None:
+        meta = MetadataClient(addon=addon)
+    else:
+        meta = meta_client
     show_title = item.get("show_title", "")
     show_year = item.get("show_year")
     if show_year is None:

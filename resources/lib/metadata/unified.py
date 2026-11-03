@@ -14,9 +14,9 @@ from resources.lib.metadata.tvdb import TVDBClient
 class MetadataClient:
     """Unified metadata client with TMDB primary and TVDB fallback."""
 
-    def __init__(self, language="en", search_language=""):
-        self.tmdb = TMDBClient(language, search_language)
-        self.tvdb = TVDBClient(language, search_language)
+    def __init__(self, language="en", search_language="", addon=None):
+        self.tmdb = TMDBClient(language, search_language, addon=addon)
+        self.tvdb = TVDBClient(language, search_language, addon=addon)
 
     def search_movie(self, title, year=None):
         """Search TMDB for a movie by title and optional year."""
