@@ -7,7 +7,6 @@ reorganisation. No logic changes — pure structural split.
 
 import time
 import xbmc
-from urllib.error import URLError
 
 from resources.lib.metadata.base import _CONFIG_CACHE_SECONDS, _BaseClient
 
@@ -43,7 +42,7 @@ class TMDBClient(_BaseClient):
                     )
                 else:
                     self._image_base = TMDB_IMAGE_BASE
-            except (URLError, ValueError, OSError) as exc:
+            except (Exception, ValueError, OSError) as exc:
                 xbmc.log(
                     f"BDIX metadata: TMDB config fetch failed: {exc}",
                     xbmc.LOGWARNING,

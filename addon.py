@@ -27,7 +27,6 @@ from resources.lib.core.http import HttpClient
 from resources.lib.core.library import _parse_artwork, movie_to_item, select_source
 from resources.lib.core.matcher import match_filename
 from resources.lib.core.schedule import is_scrape_due
-from resources.lib.core.servers import MOVIE_SERVERS
 from resources.lib.core.settings import (
     get_setting as _get_setting,
 )
@@ -35,9 +34,15 @@ from resources.lib.core.settings import (
     get_setting_int as _get_setting_int,
 )
 from resources.lib.db.manager import DatabaseManager
-from resources.lib.scrape.movie_pipeline import run_scrape
-from resources.lib.scrape.parallel import run_scrape_all
-from resources.lib.scrape.tv_pipeline import run_scrape_tv
+from resources.lib.scrape.pipelines.universal_pipeline import run_universal_pipeline as run_scrape
+from resources.lib.scrape.pipelines.universal_pipeline import (
+    run_universal_pipeline as run_scrape_all,
+)
+from resources.lib.scrape.pipelines.universal_pipeline import (
+    run_universal_pipeline as run_scrape_tv,
+)
+from resources.lib.scrape.providers import get_movie_servers as _prov_movie_servers
+from resources.lib.scrape.providers import get_tv_servers as _prov_tv_servers
 
 ADDON = xbmcaddon.Addon()
 ADDON_ID = ADDON.getAddonInfo("id")
@@ -93,20 +98,16 @@ def get_database():
     return DatabaseManager(DB_PATH)
 
 
-_TV_SERVERS = [
-    "http://172.16.50.12/DHAKA-FLIX-12/TV-WEB-Series/",
-    "http://172.16.50.14/DHAKA-FLIX-14/KOREAN%20TV%20%26%20WEB%20Series/",
-]
 
 
 def get_servers():
-    """Return hardcoded movie server URLs."""
-    return list(MOVIE_SERVERS)
+    """Return movie server URLs sourced from providers."""
+    return list(_prov_movie_servers())
 
 
 def get_tv_servers():
-    """Return hardcoded TV show server URLs."""
-    return list(_TV_SERVERS)
+    """Return TV show server URLs sourced from providers."""
+    return list(_prov_tv_servers())
 
 
 def _mark_scrape_complete(stats):

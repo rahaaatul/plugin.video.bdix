@@ -1,15 +1,15 @@
 """
-BDIX scrape.plugins.h5ai — H5aiPlugin: crawls h5ai file servers.
+BDIX h5ai crawler — shared crawl logic for DhakaFlix provider plugins.
 
-Implements BaseScraperPlugin for h5ai v0.29.0 fallback HTML tables.
+Parses h5ai v0.29.0 fallback HTML tables using Python's built-in HTMLParser.
 Each row has an <img alt="folder|file"> in the first cell and an
-<a href> in the second cell.  Parsing uses Python's built-in HTMLParser.
+<a href> in the second cell.
 """
 
 from html.parser import HTMLParser
 from urllib.parse import unquote, urljoin, urlparse
 
-from resources.lib.scrape.plugins.base import (
+from resources.lib.scrape.providers.base import (
     BaseScraperPlugin,
     _extract_season_number,
     _extract_year_from_folder,
@@ -109,13 +109,19 @@ def _iter_links(html, base_url, scraper_base_url=None):
         }
 
 
-class H5aiPlugin(BaseScraperPlugin):
+class H5aiCrawler(BaseScraperPlugin):
     """Crawls an h5ai directory listing year-by-year, latest first.
 
     Yields video item dicts one at a time.
     """
 
     name = "h5ai"
+
+    def _safe_get(self, url):
+        try:
+            return self.http.get(url)
+        except Exception as exc:
+            return False, "", str(exc)
 
     def can_handle(self, url: str) -> bool:
         """H5ai plugin handles any h5ai server URL."""
@@ -143,7 +149,7 @@ class H5aiPlugin(BaseScraperPlugin):
             return
         visited.add(url)
 
-        ok, html, _error = self.http.get(url)
+        ok, html, _error = self._safe_get(url)
         if not ok:
             return
 
@@ -179,7 +185,7 @@ class H5aiPlugin(BaseScraperPlugin):
             return
         visited.add(url)
 
-        ok, html, _error = self.http.get(url)
+        ok, html, _error = self._safe_get(url)
         if not ok:
             return
 
@@ -233,7 +239,7 @@ class H5aiPlugin(BaseScraperPlugin):
         state = {"shows_crawled": 0}
 
         # Step 1: List the base URL
-        ok, html, _error = self.http.get(base_url)
+        ok, html, _error = self._safe_get(base_url)
         if not ok:
             return
         visited.add(self._normalise(base_url))
@@ -329,7 +335,7 @@ class H5aiPlugin(BaseScraperPlugin):
             return
         visited.add(url)
 
-        ok, html, _error = self.http.get(url)
+        ok, html, _error = self._safe_get(url)
         if not ok:
             return
 
@@ -358,7 +364,7 @@ class H5aiPlugin(BaseScraperPlugin):
             return
         visited.add(url)
 
-        ok, html, _error = self.http.get(url)
+        ok, html, _error = self._safe_get(url)
         if not ok:
             return
 
@@ -401,7 +407,7 @@ class H5aiPlugin(BaseScraperPlugin):
 
         Used for awards, concerts, and specials where the year IS the season
         and video files sit directly in the show folder."""
-        ok, html, _error = self.http.get(show_url)
+        ok, html, _error = self._safe_get(show_url)
         if not ok:
             return
 
@@ -443,7 +449,7 @@ class H5aiPlugin(BaseScraperPlugin):
             return
         visited.add(url)
 
-        ok, html, _error = self.http.get(url)
+        ok, html, _error = self._safe_get(url)
         if not ok:
             return
 
@@ -489,7 +495,7 @@ class H5aiPlugin(BaseScraperPlugin):
         detect which folders are new or changed since last scan.
         """
         url = self.base_url + path
-        ok, html, _error = self.http.get(url)
+        ok, html, _error = self._safe_get(url)
         if not ok:
             return
 
@@ -519,7 +525,7 @@ class H5aiPlugin(BaseScraperPlugin):
         detect which folders are new or changed.
         """
         url = self.base_url + path
-        ok, html, _error = self.http.get(url)
+        ok, html, _error = self._safe_get(url)
         if not ok:
             return
 
@@ -532,3 +538,5 @@ class H5aiPlugin(BaseScraperPlugin):
                 "display_name": link["display_name"],
                 "absolute_url": absolute_url,
             }
+
+

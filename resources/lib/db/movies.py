@@ -74,6 +74,12 @@ class MovieDatabase(_BaseDB):
             """
         )
         cur.execute("CREATE INDEX IF NOT EXISTS idx_sources_movie_id ON sources(movie_id)")
+        # Cross-run dedup: unique by absolute url (best-effort; dedup existing rows first)
+        try:
+            cur.execute("DELETE FROM sources WHERE id NOT IN (SELECT MIN(id) FROM sources GROUP BY url)")
+            cur.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_sources_url ON sources(url)")
+        except sqlite3.OperationalError:
+            pass
         cur.execute("CREATE INDEX IF NOT EXISTS idx_sources_tmdb ON sources(tmdb_id)")
         cur.execute("CREATE INDEX IF NOT EXISTS idx_sources_rank ON sources(tmdb_id, rank DESC)")
         cur.execute("CREATE INDEX IF NOT EXISTS idx_movies_tmdb_id ON movies(tmdb_id)")
@@ -268,13 +274,13 @@ class MovieDatabase(_BaseDB):
         cur = self.connection.cursor()
         cur.execute(
             """
-            INSERT INTO sources (movie_id, server, path, url, quality, rank)
+            INSERT OR IGNORE INTO sources (movie_id, server, path, url, quality, rank)
             VALUES (?, ?, ?, ?, ?, ?)
             """,
             (movie_id, server, path, url, quality, rank),
         )
         self.connection.commit()
-        return cur.lastrowid
+        return cur.lastrowid if cur.rowcount else None
 
     def get_all_movie_sources(self):
         cur = self.connection.cursor()

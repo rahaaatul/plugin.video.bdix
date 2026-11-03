@@ -24,7 +24,6 @@ import xbmcaddon
 import xbmcgui
 import xbmcvfs
 from pathlib import Path
-from urllib.error import URLError
 
 from resources.lib.core.http import HttpClient
 from resources.lib.db.manager import DatabaseManager
@@ -74,7 +73,7 @@ def _url_exists(http_client, url, timeout=10):
         ok, _status, _err = http_client.head(url, timeout=timeout)
         if ok:
             return True
-    except (URLError, ValueError, OSError) as exc:
+    except (Exception, ValueError, OSError) as exc:
         xbmc.log(
             f"BDIX Doctor: _url_exists HEAD failed for {url}: {exc}",
             xbmc.LOGWARNING,
@@ -83,7 +82,7 @@ def _url_exists(http_client, url, timeout=10):
     try:
         ok, _body, _err = http_client.get(url, timeout=timeout)
         return ok
-    except (URLError, ValueError, OSError) as exc:
+    except (Exception, ValueError, OSError) as exc:
         xbmc.log(
             f"BDIX Doctor: _url_exists GET failed for {url}: {exc}",
             xbmc.LOGWARNING,
@@ -100,7 +99,7 @@ def _list_parent_folder(http_client, url):
     """Return list of (filename, absolute_url) for files in the parent folder."""
     from urllib.parse import urlparse
 
-    from resources.lib.scrape.scraper import _iter_links
+    from resources.lib.scrape.providers.dhakaflix.crawler import _iter_links
 
     parsed = urlparse(url)
     parent_url = (

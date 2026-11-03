@@ -5,7 +5,7 @@ Tests use a fake HTTP client that returns canned h5ai HTML, so no network
 calls are made.
 """
 
-from resources.lib.scrape.scraper import H5aiScraper
+from resources.lib.scrape.providers.dhakaflix.movies import DhakaFlixMoviesPlugin as H5aiScraper
 
 H5AI_ROOT = """<!DOCTYPE html><html><body>
 <div id="fallback"><table>
@@ -85,7 +85,7 @@ def test_scrape_root_returns_video_and_folders(http_client):
     }
     http_client.responses = responses
     scraper = H5aiScraper(http_client, "http://172.16.50.7/BDIX-7/English%20Movies/")
-    items = list(scraper.scrape(""))
+    items = list(scraper.crawl_movies(""))
     assert len(http_client.calls) >= 1
     urls = {item["url"] for item in items}
     assert (
@@ -120,7 +120,7 @@ def test_scrape_skips_non_video_files(http_client):
     }
     http_client.responses = responses
     scraper = H5aiScraper(http_client, "http://172.16.50.7/BDIX-7/English%20Movies/")
-    items = list(scraper.scrape(""))
+    items = list(scraper.crawl_movies(""))
     srt_urls = [item["url"] for item in items if "subtitle.srt" in item["url"]]
     assert srt_urls == []
 
@@ -147,7 +147,7 @@ def test_scrape_tags_quality_from_folder_name(http_client):
     }
     http_client.responses = responses
     scraper = H5aiScraper(http_client, "http://172.16.50.7/BDIX-7/English%20Movies/")
-    items = list(scraper.scrape(""))
+    items = list(scraper.crawl_movies(""))
     by_url = {item["url"]: item for item in items if item["type"] == "video"}
     assert (
         by_url[
@@ -170,5 +170,5 @@ def test_scrape_handles_http_error_gracefully(http_client):
     }
     http_client.responses = responses
     bad_scraper = H5aiScraper(http_client, "http://172.16.50.7/BDIX-7/English%20Movies/")
-    items = list(bad_scraper.scrape(""))
+    items = list(bad_scraper.crawl_movies(""))
     assert items == []
