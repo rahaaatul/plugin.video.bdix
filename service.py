@@ -15,10 +15,16 @@ import xbmcaddon
 import xbmcvfs
 
 from resources.lib.core.logger import log
+from resources.lib.core.notify import notify_error, notify_info
 from resources.lib.core.schedule import (
     interval_to_seconds,
     is_scrape_due,
     parse_interval_setting,
+)
+from resources.lib.core.settings import (
+    is_first_run_index_prompt_shown,
+    is_indexing_error_notifications_enabled,
+    is_startup_notifications_enabled,
 )
 from resources.lib.scrape.service_cycle import run_indexing_cycle
 
@@ -37,14 +43,22 @@ def main():
     )
     interval_seconds = interval_to_seconds(interval_type, interval_value)
 
-    # First-pass indexing on start if enabled and never indexed before
+    # First-pass indexing on start if enabled and never indexed before.
+    # Wait for the user to answer the first-run prompt before indexing
+    # automatically — otherwise a fresh install indexes before the user
+    # has opened the addon and answered the prompt.
     last_index = ADDON.getSetting("last_scrape") or ""
-    if index_on_start and not last_index:
+    if index_on_start and not last_index and is_first_run_index_prompt_shown(ADDON):
         log("BDIX service: first start, running initial indexing", addon=ADDON)
         try:
-            run_indexing_cycle(ADDON, DB_PATH)
+            stats = run_indexing_cycle(ADDON, DB_PATH)
+            if is_startup_notifications_enabled(ADDON):
+                notify_info("BDIX initial indexing complete: {} movies, {} shows".format(
+                    stats.get("movies_stored", 0), stats.get("shows_found", 0)))
         except Exception as exc:  # pragma: no cover - defensive
             log(f"BDIX service: initial indexing failed: {exc}", level=xbmc.LOGERROR, addon=ADDON)
+            if is_indexing_error_notifications_enabled(ADDON):
+                notify_error("BDIX initial indexing failed: {}".format(exc))
 
     # Main service loop
     monitor = xbmc.Monitor()
@@ -72,6 +86,8 @@ def main():
                     level=xbmc.LOGERROR,
                     addon=ADDON,
                 )
+                if is_indexing_error_notifications_enabled(ADDON):
+                    notify_error("BDIX indexing cycle failed: {}".format(exc))
 
     log("BDIX service: stopping", addon=ADDON)
 

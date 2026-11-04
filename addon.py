@@ -1,14 +1,9 @@
 """
 BDIX - Kodi Omega Add-on Entry Point
 
-Phase 1: Local library database deduped by TMDB ID.
 - Browse: lists indexed movies from the local SQLite database
 - Play:  looks up TMDB id, selects a source per setting, resolves to direct URL
 - Index: crawls configured BDIX h5ai servers and populates the database
-
-Designed to work side-by-side with TMDb Helper:
-  Runscript(plugin.video.themoviedb.helper,play=movie,tmdb_id=...,imdb_id=...)
-  routes here via this addon's play action.
 """
 
 import json
@@ -26,8 +21,18 @@ from urllib.parse import quote, unquote
 from resources.lib.core.http import HttpClient
 from resources.lib.core.library import _parse_artwork, movie_to_item, select_source
 from resources.lib.core.logger import log
+from resources.lib.core.notify import ProgressOverlay, notify_error, notify_info
 from resources.lib.core.schedule import is_scrape_due
 from resources.lib.core.servers import SERVERS as _all_servers
+from resources.lib.core.settings import (
+    get_scrape_notify_batch_size,
+    get_scrape_notify_frequency,
+    is_first_run_index_prompt_shown,
+    is_scrape_notify_movies,
+    is_scraping_notifications_enabled,
+    is_startup_notifications_enabled,
+    mark_index_prompt_shown,
+)
 from resources.lib.core.settings import (
     get_setting as _get_setting,
 )
@@ -161,25 +166,14 @@ def _run_indexing_with_progress(
     # Record last index timestamp
     ADDON.setSetting("last_scrape", str(time.time()))
 
-    if notification_msg:
+    if notification_msg and is_scraping_notifications_enabled(ADDON):
         if isinstance(stats, dict):
-            xbmcgui.Dialog().notification(
-                ADDON_NAME,
-                notification_msg
-                % (
-                    stats.get("movies_stored", 0),
-                    stats.get("sources_added", 0),
-                ),
-                xbmcgui.NOTIFICATION_INFO,
-                5000,
-            )
+            notify_info(notification_msg % (
+                stats.get("movies_stored", 0),
+                stats.get("sources_added", 0),
+            ))
         else:
-            xbmcgui.Dialog().notification(
-                ADDON_NAME,
-                notification_msg % stats,
-                xbmcgui.NOTIFICATION_INFO,
-                5000,
-            )
+            notify_info(notification_msg % stats)
 
     for err in stats.get("errors", []):
         xbmc.log(f"BDIX indexing error: {err}", xbmc.LOGERROR)
@@ -318,18 +312,11 @@ def should_index_on_start():
 def _run_background_index(addon_handle, base_url):
     """Run startup indexing on a daemon thread and show notifications instead of a dialog.
 
-    The addon root view (Movies/Shows folders) is rendered immediately, and the
-    background indexing populates the databases so items appear as they are found.
-    A simple notification is shown every time new movies or shows are added,
-    and the open container is refreshed at the end so they show up live.
-    Indexing aborts if Kodi requests shutdown (xbmc.Monitor.abortRequested).
+    Frequency-aware notifications per user settings.
     """
     log("_run_background_index(): starting background indexing")
     limit = get_setting_int("scrape_limit", 0)
 
-    # Create a Kodi Monitor to check for abort/shutdown requests.
-    # xbmc.abortRequested() does not exist as a module-level function;
-    # use xbmc.Monitor().abortRequested() instead.
     monitor = xbmc.Monitor()
 
     servers = get_servers()
@@ -337,40 +324,24 @@ def _run_background_index(addon_handle, base_url):
     db_manager = get_database()
     log(f"_run_background_index(): servers={servers} db_path={DB_PATH}")
 
-    # Track cumulative counts to compute deltas per progress callback.
     progress = {
         "movies_stored": 0,
         "shows_found": 0,
         "episodes_stored": 0,
     }
 
-    def _notify_new_movie(title, year):
-        """Show a notification for each movie added."""
-        try:
-            label = f"Added {title} ({year})" if year else f"Added {title}"
-            xbmcgui.Dialog().notification(
-                ADDON_NAME,
-                label,
-                xbmcgui.NOTIFICATION_INFO,
-                3000,
-            )
-        except OSError as exc:
-            xbmc.log(f"BDIX: live notification failed: {exc}", xbmc.LOGWARNING)
+    scraping_enabled = is_scraping_notifications_enabled(ADDON)
+    freq = get_scrape_notify_frequency(ADDON) if scraping_enabled else "minimal"
+    batch_size = get_scrape_notify_batch_size(ADDON)
+    if batch_size < 1:
+        batch_size = 1
 
-    def _notify_new_show(show_title, season, episode):
-        """Show a notification for each TV episode added."""
-        try:
-            label = f"Added {show_title}"
-            if season is not None and episode is not None:
-                label = f"Added {show_title} S{season:02d}E{episode:02d}"
-            xbmcgui.Dialog().notification(
-                ADDON_NAME,
-                label,
-                xbmcgui.NOTIFICATION_INFO,
-                3000,
-            )
-        except OSError as exc:
-            xbmc.log(f"BDIX: live notification failed: {exc}", xbmc.LOGWARNING)
+    overlay = None
+    if scraping_enabled and freq == "aggressive":
+        overlay = ProgressOverlay()
+        overlay.create("BDIX", "Indexing started")
+
+    moderate_count = {"n": 0}
 
     def progress_cb(
         servers_scraped,
@@ -384,16 +355,33 @@ def _run_background_index(addon_handle, base_url):
         episode=None,
     ):
         progress["movies_stored"] = movies_stored
-        if title:
-            _notify_new_movie(title, year)
-        # Note: show notifications handled via unified stats in thread
+        if not scraping_enabled:
+            return
+
+        if freq == "aggressive" and overlay is not None:
+            percent = 0
+            if videos_found and videos_found > 0:
+                percent = min(100, int(movies_stored * 100 / videos_found))
+            elif servers:
+                percent = min(100, servers_scraped * 100 // len(servers))
+            overlay.update(percent, "BDIX", None)
+            if title and is_scrape_notify_movies(ADDON):
+                label = "Added {} ({})".format(title, year) if year else "Added {}".format(title)
+                overlay.update(percent, "BDIX", label)
+
+        if freq == "moderate":
+            if title:
+                if is_scrape_notify_movies(ADDON):
+                    moderate_count["n"] += 1
+                    if moderate_count["n"] % batch_size == 0:
+                        notify_info("Indexed {} items".format(moderate_count["n"]))
+            # shows: no per-item callback currently
 
     def abort_cb():
         return monitor.abortRequested()
 
     def thread_target():
         log("_run_background_index(): thread started")
-        # Mark scrape as in-progress (not yet complete)
         ADDON.setSetting("scrape_complete", "false")
         ADDON.setSetting("scrape_in_progress", "true")
         try:
@@ -414,9 +402,10 @@ def _run_background_index(addon_handle, base_url):
         if monitor.abortRequested():
             log("_run_background_index(): aborted by Kodi shutdown")
             ADDON.setSetting("scrape_in_progress", "false")
+            if overlay is not None:
+                overlay.close()
             return
 
-        # Determine if scrape completed successfully (no fatal errors)
         scrape_complete = not stats.get("errors")
         ADDON.setSetting("scrape_complete", "true" if scrape_complete else "false")
 
@@ -439,19 +428,18 @@ def _run_background_index(addon_handle, base_url):
         for err in stats.get("errors", []):
             xbmc.log(f"BDIX background indexing error: {err}", xbmc.LOGERROR)
 
-        # Final completion notification with totals.
-        xbmcgui.Dialog().notification(
-            ADDON_NAME,
-            "Background indexing complete: {} movies, {} shows, {} episodes".format(
-                movies_stored,
-                shows_found,
-                episodes_stored,
-            ),
-            xbmcgui.NOTIFICATION_INFO,
-            10000,
-        )
+        if overlay is not None:
+            overlay.close()
 
-        # Refresh the open container so newly indexed items show up live.
+        if scraping_enabled:
+            notify_info(
+                "Background indexing complete: {} movies, {} shows, {} episodes".format(
+                    movies_stored,
+                    shows_found,
+                    episodes_stored,
+                )
+            )
+
         try:
             xbmc.executebuiltin("Container.Refresh")
         except OSError as exc:
@@ -460,12 +448,36 @@ def _run_background_index(addon_handle, base_url):
     thread = threading.Thread(target=thread_target, daemon=True)
     thread.start()
 
-    xbmcgui.Dialog().notification(
-        ADDON_NAME,
-        "Indexing started in background. Movies and Shows folders will populate as indexing runs.",
-        xbmcgui.NOTIFICATION_INFO,
-        5000,
-    )
+    if is_startup_notifications_enabled(ADDON):
+        notify_info("Indexing started in background. Movies and Shows folders will populate as indexing runs.")
+
+    # Aggressive start toast handled above (startup_notifications). Good.
+
+def maybe_prompt_indexing(addon_handle, base_url):
+    """Show a once-only yes/no prompt on first addon open asking whether to index."""
+    if is_first_run_index_prompt_shown(ADDON):
+        return True
+
+    try:
+        choice = xbmcgui.Dialog().yesno(
+            "BDIX",
+            "Index BDIX servers now to build your local library?",
+            nolabel="No",
+            yeslabel="Yes",
+        )
+    except Exception:
+        choice = True
+
+    mark_index_prompt_shown(ADDON, True)
+
+    if choice:
+        ADDON.setSetting("auto_scrape", "true")
+        ADDON.setSetting("scrape_on_start", "true")
+        return True
+
+    ADDON.setSetting("auto_scrape", "false")
+    ADDON.setSetting("scrape_on_start", "false")
+    return False
 
 
 def maybe_index_on_start(addon_handle, base_url):
@@ -609,11 +621,6 @@ def browse(addon_handle, base_url):
     movies_item.setArt(
         {"icon": movies_icon, "thumb": movies_icon, "poster": movies_icon}
     )
-    # Context menu: update movies database
-    update_movies_url = build_url(base_url, action="index")
-    movies_item.addContextMenuItems(
-        [("Update Movies Database", f"RunPlugin({update_movies_url})")]
-    )
     xbmcplugin.addDirectoryItem(
         handle=addon_handle,
         url=movies_url,
@@ -629,16 +636,27 @@ def browse(addon_handle, base_url):
     shows_item = xbmcgui.ListItem("Shows")
     shows_item.setProperty("IsFolder", "true")
     shows_item.setArt({"icon": shows_icon, "thumb": shows_icon, "poster": shows_icon})
-    # Context menu: update shows database
-    update_tv_url = build_url(base_url, action="index")
-    shows_item.addContextMenuItems(
-        [("Update Shows Database", f"RunPlugin({update_tv_url})")]
-    )
     xbmcplugin.addDirectoryItem(
         handle=addon_handle,
         url=shows_url,
         listitem=shows_item,
         isFolder=True,
+    )
+
+    # Update Library item
+    update_library_url = build_url(base_url, action="index")
+    update_library_icon = xbmcvfs.translatePath(
+        str(Path(ADDON.getAddonInfo("path")) / "resources" / "icons" / "settings.png")
+    )
+    update_library_item = xbmcgui.ListItem("Update Library")
+    update_library_item.setArt(
+        {"icon": update_library_icon, "thumb": update_library_icon, "poster": update_library_icon}
+    )
+    xbmcplugin.addDirectoryItem(
+        handle=addon_handle,
+        url=update_library_url,
+        listitem=update_library_item,
+        isFolder=False,
     )
 
     # Settings item
@@ -673,23 +691,13 @@ def play(addon_handle, tmdb_id_str):
 
     if not movie:
         log(f"play(): movie tmdb_id={tmdb_id} not found in DB")
-        xbmcgui.Dialog().notification(
-            ADDON_NAME,
-            "Movie not found",
-            xbmcgui.NOTIFICATION_ERROR,
-            5000,
-        )
+        notify_error("Movie not found")
         xbmcplugin.setResolvedUrl(addon_handle, False, xbmcgui.ListItem())
         return
 
     if not movie["sources"]:
         log(f"play(): movie tmdb_id={tmdb_id} found but has no sources")
-        xbmcgui.Dialog().notification(
-            ADDON_NAME,
-            "No playable source for {}".format(movie.get("title", "unknown")),
-            xbmcgui.NOTIFICATION_ERROR,
-            5000,
-        )
+        notify_error("No playable source for {}".format(movie.get("title", "unknown")))
         xbmcplugin.setResolvedUrl(addon_handle, False, xbmcgui.ListItem())
         return
 
@@ -756,12 +764,7 @@ def browse_tvshows(addon_handle, base_url):
     log(f"browse_tvshows(): found {len(shows)} shows in DB")
 
     if not shows:
-        xbmcgui.Dialog().notification(
-            ADDON_NAME,
-            "No TV shows in library. Run TV indexing from settings.",
-            xbmcgui.NOTIFICATION_INFO,
-            5000,
-        )
+        notify_info("No TV shows in library. Run TV indexing from settings.")
 
     xbmcplugin.setContent(addon_handle, "tvshows")
     xbmcplugin.addSortMethod(addon_handle, xbmcplugin.SORT_METHOD_TITLE)
@@ -869,12 +872,7 @@ def browse_seasons(addon_handle, base_url, show_tmdb_id_str):
         db_manager.close_all()
 
     if not show:
-        xbmcgui.Dialog().notification(
-            ADDON_NAME,
-            "TV show not found",
-            xbmcgui.NOTIFICATION_ERROR,
-            5000,
-        )
+        notify_error("TV show not found")
         xbmcplugin.endOfDirectory(addon_handle, succeeded=True)
         return
 
@@ -953,12 +951,7 @@ def browse_episodes(addon_handle, base_url, show_tmdb_id_str, season_str):
         db_manager.close_all()
 
     if not show:
-        xbmcgui.Dialog().notification(
-            ADDON_NAME,
-            "TV show not found",
-            xbmcgui.NOTIFICATION_ERROR,
-            5000,
-        )
+        notify_error("TV show not found")
         xbmcplugin.endOfDirectory(addon_handle, succeeded=True)
         return
 
@@ -1052,12 +1045,7 @@ def play_episode(addon_handle, show_tmdb_id_str, season_str, episode_str):
         log(
             f"play_episode(): episode not found or no url for show={show_tmdb_id} s{season} e{episode}"
         )
-        xbmcgui.Dialog().notification(
-            ADDON_NAME,
-            "No playable source for episode",
-            xbmcgui.NOTIFICATION_ERROR,
-            5000,
-        )
+        notify_error("No playable source for episode")
         xbmcplugin.setResolvedUrl(addon_handle, False, xbmcgui.ListItem())
         return
 
@@ -1163,7 +1151,9 @@ def main():
     else:
         # Browse root: optionally kick off background indexing, then show
         # Movies and Shows folders (populated live by background indexing).
-        maybe_index_on_start(addon_handle, base_url)
+        proceed = maybe_prompt_indexing(addon_handle, base_url)
+        if proceed:
+            maybe_index_on_start(addon_handle, base_url)
         browse(addon_handle, base_url)
 
 

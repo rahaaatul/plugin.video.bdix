@@ -21,11 +21,11 @@ import re
 import sys
 import xbmc
 import xbmcaddon
-import xbmcgui
 import xbmcvfs
 from pathlib import Path
 
 from resources.lib.core.http import HttpClient
+from resources.lib.core.notify import notify_info
 from resources.lib.db.manager import DatabaseManager
 
 DB_PATH = xbmcvfs.translatePath("special://temp/plugin.video.bdix")
@@ -298,12 +298,7 @@ def run_doctor():
         results["fixed"],
         results["unfixed"],
     )
-    xbmcgui.Dialog().notification(
-        "BDIX Doctor",
-        msg,
-        xbmcgui.NOTIFICATION_INFO,
-        5000,
-    )
+    notify_info("BDIX Doctor", msg)
     xbmc.log(f"BDIX Doctor results: {results}", xbmc.LOGINFO)
 
 

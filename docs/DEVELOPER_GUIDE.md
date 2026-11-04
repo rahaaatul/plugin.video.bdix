@@ -755,6 +755,16 @@ BDIX service: indexed 3 servers, 150 videos, 120 movies, 120 sources
 BDIX Doctor: fixed movie URL: http://.../old.mkv -> http://.../new.mkv
 ```
 
+
+### Notifications
+
+- **Notifications** via `resources.lib.core.notify`:
+  - `notify(title, message, icon=..., time=..., sound=True, addon=None, throttle_key=None, throttle_seconds=0)` wraps `xbmcgui.Dialog().notification()`. Default title = addon name; default icon `NOTIFICATION_INFO`. Convenience: `notify_info`, `notify_warning`, `notify_error`.
+  - `ProgressOverlay` wraps `xbmcgui.DialogProgressBG` for non-blocking progress (Aggressive mode).
+  - Settings: `startup_notifications`, `scraping_notifications`, `connection_notifications`, `indexing_error_notifications`, `scrape_notify_frequency` (aggressive|moderate|minimal), `scrape_notify_batch_size`, `scrape_notify_movies`, `scrape_notify_shows`, `index_prompt_shown`. Toggles default true; frequency defaults minimal.
+  - Kodi settings.xml has no conditional visibility; dependency between settings (e.g., Movies/Shows toggles require Scraping Notifications + Aggressive) is enforced in code and noted in the setting label.
+  - First-run prompt (`index_prompt_shown`): sticky yes/no on first open; "No" disables auto_scrape and scrape_on_start.
+
 ---
 
 ## Glossary

@@ -16,6 +16,8 @@
     <license>GPL-2.0-or-later</license>
     <website>http://rahaaatul.github.io/</website>
     <source>http://github.com/rahaaatul/plugin.video.bdix</source>
+    <fanart>fanart.jpg</fanart>
+    <icon>icon.png</icon>
     <news>
       v1.0.0
       [new] Parallel movie + TV indexing

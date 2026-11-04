@@ -2,7 +2,11 @@
 .ruff_cache
 __pycache__
 .pytest_cache
+.coverage
 
 .kilo
 
 build
+
+live_test.py
+live_test_report.json

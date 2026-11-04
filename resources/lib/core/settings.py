@@ -129,3 +129,92 @@ def get_fanarttv_api_key(addon=None):
         except OSError:
             pass
     return HIDDEN_FANARTTV_KEY
+
+
+def _bool_setting(addon, key, default=False):
+    if addon is None:
+        if xbmcaddon is None:
+            return default
+        try:
+            addon = xbmcaddon.Addon()
+        except Exception:
+            return default
+    try:
+        return str(addon.getSetting(key)).lower() == "true"
+    except Exception:
+        return default
+
+
+def _set_bool_setting(addon, key, value):
+    if xbmcaddon is None:
+        return
+    if addon is None:
+        try:
+            addon = xbmcaddon.Addon()
+        except Exception:
+            return
+    try:
+        addon.setSetting(key, "true" if value else "false")
+    except OSError:
+        pass
+
+
+def is_startup_notifications_enabled(addon=None):
+    return _bool_setting(addon, "startup_notifications", True)
+
+
+def is_scraping_notifications_enabled(addon=None):
+    return _bool_setting(addon, "scraping_notifications", True)
+
+
+def is_connection_notifications_enabled(addon=None):
+    return _bool_setting(addon, "connection_notifications", True)
+
+
+def is_indexing_error_notifications_enabled(addon=None):
+    return _bool_setting(addon, "indexing_error_notifications", True)
+
+
+def get_scrape_notify_frequency(addon=None):
+    if addon is None:
+        if xbmcaddon is None:
+            return "minimal"
+        try:
+            addon = xbmcaddon.Addon()
+        except Exception:
+            return "minimal"
+    try:
+        val = (addon.getSetting("scrape_notify_frequency") or "minimal").strip().lower()
+    except Exception:
+        return "minimal"
+    return val if val in ("aggressive", "moderate", "minimal") else "minimal"
+
+
+def get_scrape_notify_batch_size(addon=None):
+    if addon is None:
+        if xbmcaddon is None:
+            return 10
+        try:
+            addon = xbmcaddon.Addon()
+        except Exception:
+            return 10
+    try:
+        return int(addon.getSetting("scrape_notify_batch_size") or 10)
+    except (TypeError, ValueError):
+        return 10
+
+
+def is_scrape_notify_movies(addon=None):
+    return _bool_setting(addon, "scrape_notify_movies", True)
+
+
+def is_scrape_notify_shows(addon=None):
+    return _bool_setting(addon, "scrape_notify_shows", True)
+
+
+def is_first_run_index_prompt_shown(addon=None):
+    return _bool_setting(addon, "index_prompt_shown", False)
+
+
+def mark_index_prompt_shown(addon, shown=True):
+    _set_bool_setting(addon, "index_prompt_shown", shown)

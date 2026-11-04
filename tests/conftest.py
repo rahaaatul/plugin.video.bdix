@@ -56,7 +56,7 @@ class _MockXbmcvfs:
 
 class _MockXbmcAddon:
     def __init__(self):
-        pass
+        self._settings = {}
 
     def getAddonInfo(self, key):
         return {
@@ -67,15 +67,29 @@ class _MockXbmcAddon:
         }.get(key, "")
 
     def getSetting(self, key):
-        return ""
+        return self._settings.get(key, "")
 
     def setSetting(self, key, value):
+        self._settings[key] = value
         return True
 
 
 class _MockXbmcGui:
     NOTIFICATION_ERROR = 1
     NOTIFICATION_INFO = 2
+    NOTIFICATION_WARNING = 3
+
+    class DialogProgressBG:
+        def __init__(self):
+            self.created = []
+            self.updated = []
+            self.closed = False
+        def create(self, *a, **k):
+            self.created.append((a, k))
+        def update(self, *a, **k):
+            self.updated.append((a, k))
+        def close(self):
+            self.closed = True
 
     class ListItem:
         def __init__(self, label="", path=""):
@@ -99,8 +113,14 @@ class _MockXbmcGui:
             self.mimetype = m
 
     class Dialog:
+        def __init__(self):
+            self.notification_calls = []
+
         def notification(self, *a, **k):
-            pass
+            self.notification_calls.append((a, k))
+
+        def yesno(self, *a, **k):
+            return True
 
         def select(self, *a, **k):
             return -1

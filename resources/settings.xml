@@ -58,6 +58,31 @@
     <setting id="tvdb_api_key_default" type="text" label="Hidden default TVDB key" default="edae60dc-1b44-4bac-8db7-65c0aaf5258b" visible="false" />
     <setting id="tvdb_api_pin_default" type="text" label="Hidden default TVDB pin" default="51bdbd35-bcd5-40d9-9bc3-788e24454baf" visible="false" />
     <setting id="fanarttv_api_key_default" type="text" label="Hidden default FanartTV key" default="384afe262ee0962545a752ff340e3ce4" visible="false" />
+  </category>
+
+  <category label="Notifications">
+    <setting id="startup_notifications" type="bool" label="Show notification when indexing starts"
+             default="true" />
+    <setting id="scraping_notifications" type="bool" label="Show scraping progress notifications"
+             default="true" />
+    <setting id="connection_notifications" type="bool" label="Show connection error notifications"
+             default="true" />
+    <setting id="indexing_error_notifications" type="bool" label="Show indexing error notifications"
+             default="true" />
+    <setting id="scrape_notify_frequency" type="labelenum" label="Scraping notification frequency"
+             default="minimal" values="aggressive|moderate|minimal" />
+    <setting id="scrape_notify_batch_size" type="number" label="Items per notification (Moderate mode)"
+             default="10" />
+    <setting id="scrape_notify_movies" type="bool" label="Notify for movies"
+             help="Requires Scraping Notifications enabled and Aggressive frequency to take effect."
+             default="true" />
+    <setting id="scrape_notify_shows" type="bool" label="Notify for shows"
+             help="Requires Scraping Notifications enabled and Aggressive frequency to take effect."
+             default="true" />
+    <setting id="index_prompt_shown" type="bool" label="First-run indexing prompt shown"
+             visible="false" default="false" />
+  </category>
+
   <category label="Debugging">
     <setting id="debug" type="bool" label="Enable debug logging for this addon" default="false" />
   </category>
