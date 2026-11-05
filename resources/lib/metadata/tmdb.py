@@ -5,10 +5,15 @@ Extracted from resources/lib/metadata.py as part of the file/folder
 reorganisation. No logic changes — pure structural split.
 """
 
+try:
+    import requests
+except ImportError:  # pragma: no cover - Kodi provides script.module.requests
+    requests = None
+
 import time
 import xbmc
 
-from resources.lib.core.logger import log
+from resources.lib.core.telemetry import log, log_exception
 from resources.lib.metadata.base import _CONFIG_CACHE_SECONDS, _BaseClient
 
 TMDB_BASE_URL = "https://api.themoviedb.org/3"
@@ -47,11 +52,8 @@ class TMDBClient(_BaseClient):
                     )
                 else:
                     self._image_base = TMDB_IMAGE_BASE
-            except (Exception, ValueError, OSError) as exc:
-                log(
-                    f"BDIX metadata: TMDB config fetch failed: {exc}",
-                    xbmc.LOGWARNING,
-                )
+            except (requests.RequestException, ValueError, OSError) as exc:
+                log_exception("tmdb.config_fetch", exc, level=xbmc.LOGWARNING)
                 self._image_base = TMDB_IMAGE_BASE
             self._config_fetched_at = now
         return self._image_base
@@ -339,7 +341,7 @@ class TMDBClient(_BaseClient):
 
         genres = [g.get("name", "") for g in response.get("genres", [])]
         studios = [c.get("name", "") for c in response.get("production_companies", [])]
-        countries = [c for c in response.get("origin_country", [])]
+        countries = list(response.get("origin_country", []))
 
         uniqueids = response.get("external_ids", {}) or {}
         if uniqueids.get("tvdb_id"):

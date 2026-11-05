@@ -15,7 +15,7 @@ import xbmc
 import xbmcvfs
 from pathlib import Path
 
-from resources.lib.core.logger import log
+from resources.lib.core.telemetry import log
 from resources.lib.db.movies import MovieDatabase
 from resources.lib.db.shows import ShowDatabase
 

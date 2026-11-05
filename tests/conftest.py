@@ -177,6 +177,12 @@ class FakeHttpClient:
 
     def get(self, url, timeout=None, headers=None, params=None):
         self.calls.append(("GET", url, params))
+        if params:
+            import urllib.parse
+
+            query = urllib.parse.urlencode(params)
+            separator = "&" if "?" in url else "?"
+            url = url + separator + query
         response = self.responses.get(url)
         if response is None:
             return False, "", "not found"

@@ -9,7 +9,7 @@ import json
 import xbmc
 
 from resources.lib.core.http import HttpClient
-from resources.lib.core.logger import log
+from resources.lib.core.telemetry import log
 
 # Approximate seconds per month (30 days)
 _CONFIG_CACHE_SECONDS = 30 * 24 * 3600

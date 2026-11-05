@@ -79,6 +79,8 @@
     <setting id="scrape_notify_shows" type="bool" label="Notify for shows"
              help="Requires Scraping Notifications enabled and Aggressive frequency to take effect."
              default="true" />
+    <setting id="notification_cooldown_seconds" type="number" label="Minimum seconds between identical notifications"
+             default="300" />
     <setting id="index_prompt_shown" type="bool" label="First-run indexing prompt shown"
              visible="false" default="false" />
   </category>

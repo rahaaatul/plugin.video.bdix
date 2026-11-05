@@ -22,7 +22,7 @@ try:
 except ImportError:
     xbmc = None
 
-from resources.lib.core.logger import log
+from resources.lib.core.telemetry import log
 
 # 4-digit year, 1900-2099
 _YEAR_RE = re.compile(r"\b(19\d\d|20\d\d)\b")

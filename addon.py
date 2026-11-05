@@ -20,8 +20,6 @@ from urllib.parse import quote, unquote
 
 from resources.lib.core.http import HttpClient
 from resources.lib.core.library import _parse_artwork, movie_to_item, select_source
-from resources.lib.core.logger import log
-from resources.lib.core.notify import ProgressOverlay, notify_error, notify_info
 from resources.lib.core.schedule import is_scrape_due
 from resources.lib.core.servers import SERVERS as _all_servers
 from resources.lib.core.settings import (
@@ -38,6 +36,13 @@ from resources.lib.core.settings import (
 )
 from resources.lib.core.settings import (
     get_setting_int as _get_setting_int,
+)
+from resources.lib.core.telemetry import (
+    ProgressOverlay,
+    log,
+    log_exception,
+    notify_error,
+    notify_info,
 )
 from resources.lib.db.manager import DatabaseManager
 from resources.lib.scrape.pipelines.universal_pipeline import run_universal_pipeline
@@ -465,7 +470,8 @@ def maybe_prompt_indexing(addon_handle, base_url):
             nolabel="No",
             yeslabel="Yes",
         )
-    except Exception:
+    except (OSError, RuntimeError) as exc:
+        log_exception("addon.maybe_prompt_indexing", exc, level=xbmc.LOGWARNING)
         choice = True
 
     mark_index_prompt_shown(ADDON, True)

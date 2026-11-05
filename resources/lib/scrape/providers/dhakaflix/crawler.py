@@ -6,9 +6,25 @@ Each row has an <img alt="folder|file"> in the first cell and an
 <a href> in the second cell.
 """
 
+try:
+    import requests
+except ImportError:  # pragma: no cover - Kodi provides script.module.requests
+    requests = None
+
+if requests is not None:
+    _CRAWL_EXCEPTIONS = (requests.RequestException, ConnectionError, OSError)
+else:
+    _CRAWL_EXCEPTIONS = (ConnectionError, OSError)
+
+try:
+    import xbmc
+except ImportError:  # pragma: no cover - only outside Kodi
+    xbmc = None
+
 from html.parser import HTMLParser
 from urllib.parse import unquote, urljoin, urlparse
 
+from resources.lib.core.telemetry import log_exception
 from resources.lib.scrape.providers.base import (
     BaseScraperPlugin,
     _extract_season_number,
@@ -120,7 +136,8 @@ class H5aiCrawler(BaseScraperPlugin):
     def _safe_get(self, url):
         try:
             return self.http.get(url)
-        except Exception as exc:
+        except _CRAWL_EXCEPTIONS as exc:
+            log_exception("crawler._safe_get", exc, level=xbmc.LOGWARNING)
             return False, "", str(exc)
 
     def can_handle(self, url: str) -> bool:

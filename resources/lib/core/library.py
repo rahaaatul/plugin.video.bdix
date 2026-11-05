@@ -12,7 +12,7 @@ try:
 except ImportError:
     xbmc = None
 
-from resources.lib.core.logger import log
+from resources.lib.core.telemetry import log
 
 
 def _parse_artwork(item):

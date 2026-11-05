@@ -17,6 +17,16 @@ Or standalone:
     python3 doctor.py
 """
 
+try:
+    import requests
+except ImportError:  # pragma: no cover - Kodi provides script.module.requests
+    requests = None
+
+if requests is not None:
+    _DOCTOR_EXCEPTIONS = (requests.RequestException, ConnectionError, OSError)
+else:
+    _DOCTOR_EXCEPTIONS = (ConnectionError, OSError)
+
 import re
 import sys
 import xbmc
@@ -25,8 +35,7 @@ import xbmcvfs
 from pathlib import Path
 
 from resources.lib.core.http import HttpClient
-from resources.lib.core.logger import log
-from resources.lib.core.notify import notify_info
+from resources.lib.core.telemetry import log, log_exception, notify_info
 from resources.lib.db.manager import DatabaseManager
 
 DB_PATH = xbmcvfs.translatePath("special://temp/plugin.video.bdix")
@@ -74,20 +83,14 @@ def _url_exists(http_client, url, timeout=10):
         ok, _status, _err = http_client.head(url, timeout=timeout)
         if ok:
             return True
-    except (Exception, ValueError, OSError) as exc:
-        log(
-            f"BDIX Doctor: _url_exists HEAD failed for {url}: {exc}",
-            xbmc.LOGWARNING,
-        )
+    except _DOCTOR_EXCEPTIONS as exc:
+        log_exception("doctor._url_exists.head", exc, level=xbmc.LOGWARNING)
     # HEAD not allowed or non-2xx — try GET (cheap, discard body)
     try:
         ok, _body, _err = http_client.get(url, timeout=timeout)
         return ok
-    except (Exception, ValueError, OSError) as exc:
-        log(
-            f"BDIX Doctor: _url_exists GET failed for {url}: {exc}",
-            xbmc.LOGWARNING,
-        )
+    except _DOCTOR_EXCEPTIONS as exc:
+        log_exception("doctor._url_exists.get", exc, level=xbmc.LOGWARNING)
     return False
 
 

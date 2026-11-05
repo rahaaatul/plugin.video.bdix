@@ -48,7 +48,7 @@ def test_shared_session_has_timeout_adapter():
 def test_crawler_safe_get_handles_exception():
     class BadHttp:
         def get(self, url):
-            raise RuntimeError("boom")
+            raise ConnectionError("boom")
     c = H5aiCrawler(BadHttp(), "http://example.com/")
     ok, body, err = c._safe_get("http://example.com/")
     assert ok is False

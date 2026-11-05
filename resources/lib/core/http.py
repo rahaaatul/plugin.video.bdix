@@ -21,8 +21,8 @@ try:
 except ImportError:
     xbmc = None
 
-from resources.lib.core.logger import AddonLogger, log
 from resources.lib.core.settings import is_connection_notifications_enabled
+from resources.lib.core.telemetry import log, log_and_notify
 
 
 class HttpClient:
@@ -80,12 +80,13 @@ class HttpClient:
             if resp.status_code >= 400:
                 return False, body, f"HTTP {resp.status_code}"
             return True, body, None
-        except Exception as exc:
+        except (requests.RequestException, ConnectionError, OSError) as exc:
             if xbmc is not None:
-                AddonLogger(addon=self.addon).log_and_notify(
+                log_and_notify(
                     "Connection failed while fetching data.",
                     technical_details="BDIX HTTP: GET {} FAILED: {}".format(url, exc),
                     level=xbmc.LOGWARNING,
+                    addon=self.addon,
                     notify=is_connection_notifications_enabled(self.addon),
                 )
             return False, "", str(exc)
@@ -104,12 +105,13 @@ class HttpClient:
             if xbmc is not None:
                 log(f"BDIX HTTP: HEAD {url} -> {resp.status_code}", xbmc.LOGDEBUG)
             return True, resp.status_code, None
-        except Exception as exc:
+        except (requests.RequestException, ConnectionError, OSError) as exc:
             if xbmc is not None:
-                AddonLogger(addon=self.addon).log_and_notify(
+                log_and_notify(
                     "Connection failed while checking resource.",
                     technical_details="BDIX HTTP: HEAD {} FAILED: {}".format(url, exc),
                     level=xbmc.LOGWARNING,
+                    addon=self.addon,
                     notify=is_connection_notifications_enabled(self.addon),
                 )
             return False, 0, str(exc)
@@ -134,12 +136,13 @@ class HttpClient:
             if resp.status_code >= 400:
                 return False, body, f"HTTP {resp.status_code}"
             return True, body, None
-        except Exception as exc:
+        except (requests.RequestException, ConnectionError, OSError) as exc:
             if xbmc is not None:
-                AddonLogger(addon=self.addon).log_and_notify(
+                log_and_notify(
                     "Connection failed while sending data.",
                     technical_details="BDIX HTTP: POST {} FAILED: {}".format(url, exc),
                     level=xbmc.LOGWARNING,
+                    addon=self.addon,
                     notify=is_connection_notifications_enabled(self.addon),
                 )
             return False, "", str(exc)

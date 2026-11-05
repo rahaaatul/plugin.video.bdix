@@ -12,3 +12,4 @@ build
 live_test.py
 live_test_report.json
 .temp/
+kodi.log

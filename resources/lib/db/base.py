@@ -9,7 +9,7 @@ import sqlite3
 import xbmc
 from pathlib import Path
 
-from resources.lib.core.logger import log
+from resources.lib.core.telemetry import log
 
 # Quality rank: higher number = better quality.  Unknown qualities sort last.
 QUALITY_RANK = {

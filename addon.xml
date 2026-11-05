@@ -18,13 +18,5 @@
     <source>http://github.com/rahaaatul/plugin.video.bdix</source>
     <fanart>fanart.jpg</fanart>
     <icon>icon.png</icon>
-    <news>
-      v1.0.0
-      [new] Parallel movie + TV indexing
-      [new] Incremental folder scanning
-      [new] Doctor tool for broken URLs
-      [new] Full TMDB metadata (posters, ratings, genres, cast)
-      [fix] Fixed server URLs (DHAKA-FLIX-*)
-    </news>
   </extension>
 </addon>

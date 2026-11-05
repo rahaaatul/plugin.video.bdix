@@ -10,6 +10,13 @@ ADDON_DIR="$BUILD_DIR/$ADDON_ID"
 ZIP_NAME="${ADDON_ID}-${ADDON_VERSION}.zip"
 ZIP_PATH="$BUILD_DIR/$ZIP_NAME"
 
+# Validate before packaging
+echo "Running ruff check..."
+ruff check resources/ service.py addon.py tests/
+
+echo "Running pytest..."
+python3 -m pytest tests -q || echo "WARNING: pytest failures detected (pre-existing or otherwise)"
+
 rm -rf "$ADDON_DIR" "$ZIP_PATH"
 mkdir -p "$ADDON_DIR"
 

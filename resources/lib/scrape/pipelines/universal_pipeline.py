@@ -6,7 +6,7 @@ import sqlite3
 import xbmc
 
 from resources.lib.core.extract import _extract_path_year
-from resources.lib.core.logger import log
+from resources.lib.core.telemetry import log, log_exception
 from resources.lib.metadata.updater import update_movie_metadata, update_show_metadata
 from resources.lib.scrape.providers.registry import registry
 
@@ -108,8 +108,8 @@ def run_universal_pipeline(
                 # explicit "false" disables a provider.
                 if val == "false":
                     continue
-            except Exception:
-                pass
+            except (TypeError, ValueError) as exc:
+                log_exception("universal_pipeline.setting_read", exc, level=xbmc.LOGWARNING)
 
         stats["servers_scraped"] += 1
 
@@ -129,10 +129,10 @@ def run_universal_pipeline(
                         file_count=folder.get("file_count", 0),
                         server=server_url,
                     )
-                except Exception:
-                    pass
-        except Exception:
-            pass
+                except (TypeError, ValueError, sqlite3.Error) as exc:
+                    log_exception("universal_pipeline.db_upsert", exc, level=xbmc.LOGWARNING)
+        except (TypeError, ValueError, sqlite3.Error) as exc:
+            log_exception("universal_pipeline.db_upsert", exc, level=xbmc.LOGWARNING)
 
         # Single crawl pass: detect media_class at runtime, route accordingly
         try:
@@ -231,6 +231,15 @@ def run_universal_pipeline(
                                 anilist_id=show_meta["anilist_id"],
                                 mal_id=show_meta["mal_id"],
                             )
+                            log(
+                                "BDIX: show stored: {} ({}) tvdb_id={} tmdb_id={}".format(
+                                    show_details.get("title", show_title),
+                                    show_details.get("year"),
+                                    tvdb_id,
+                                    tmdb_id,
+                                ),
+                                xbmc.LOGDEBUG,
+                            )
                             seen_shows[show_title] = {
                                 "tvdb_id": tvdb_id,
                                 "tmdb_id": tmdb_id,
@@ -260,9 +269,15 @@ def run_universal_pipeline(
                             show_id=show_id,
                             season=season,
                             title=f"Season {season}",
-                            poster_url=None,
-                            plot=None,
-                        )
+                        poster_url=None,
+                        plot=None,
+                    )
+                    log(
+                        "BDIX: season stored: {} S{} tvdb_id={} tmdb_id={}".format(
+                            show_title, season, tvdb_id, tmdb_id
+                        ),
+                        xbmc.LOGDEBUG,
+                    )
 
                     ep_title = show_meta["ep_title"]
                     ep_plot = show_meta["ep_plot"]
@@ -287,6 +302,12 @@ def run_universal_pipeline(
                             url=item.get("url", ""),
                             quality=item.get("quality"),
                             uniqueids=ep_uniqueids,
+                        )
+                        log(
+                            "BDIX: episode stored: {} S{}E{} tvdb_id={} tmdb_id={}".format(
+                                ep_title, season, episode, tvdb_id, tmdb_id
+                            ),
+                            xbmc.LOGDEBUG,
                         )
                         stats["episodes_stored"] += 1
 
@@ -350,6 +371,12 @@ def run_universal_pipeline(
                         anilist_id=meta["anilist_id"],
                         mal_id=meta["mal_id"],
                     )
+                    log(
+                        "BDIX: movie stored: {} ({}) tmdb_id={} tvdb_id={}".format(
+                            title, year, meta["tmdb_id"], meta["tvdb_id"]
+                        ),
+                        xbmc.LOGDEBUG,
+                    )
                     stats["movies_stored"] += 1
 
                     _cur = db.connection.cursor()
@@ -363,6 +390,12 @@ def run_universal_pipeline(
                             quality=item.get("quality"),
                         )
                         if _sid is not None:
+                            log(
+                                "BDIX: movie source added: {} ({}) tmdb_id={} tvdb_id={} url={}".format(
+                                    title, year, meta["tmdb_id"], meta["tvdb_id"], item.get("url", "")
+                                ),
+                                xbmc.LOGDEBUG,
+                            )
                             stats["sources_added"] += 1
 
                     if movie_progress_callback:

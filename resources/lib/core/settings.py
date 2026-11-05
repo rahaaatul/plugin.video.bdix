@@ -18,6 +18,8 @@ try:
 except ImportError:  # pragma: no cover - only outside Kodi
     xbmcaddon = None
 
+from resources.lib.core.telemetry import log_exception
+
 
 def _get_addon():
     """Lazily initialize and return the xbmcaddon.Addon instance."""
@@ -25,7 +27,8 @@ def _get_addon():
         return None
     try:
         return xbmcaddon.Addon()
-    except Exception:
+    except Exception as exc:
+        log_exception("settings._get_addon", exc, level=xbmc.LOGWARNING)
         return None
 
 
@@ -36,11 +39,13 @@ def is_debug_enabled(addon=None):
             return False
         try:
             addon = xbmcaddon.Addon()
-        except Exception:  # pragma: no cover - defensive outside Kodi
+        except Exception as exc:  # pragma: no cover - defensive outside Kodi
+            log_exception("settings.is_debug_enabled", exc, level=xbmc.LOGWARNING)
             return False
     try:
         return str(addon.getSetting("debug")).lower() == "true"
-    except Exception:  # pragma: no cover - defensive outside Kodi
+    except Exception as exc:  # pragma: no cover - defensive outside Kodi
+        log_exception("settings.is_debug_enabled", exc, level=xbmc.LOGWARNING)
         return False
 
 
@@ -62,7 +67,7 @@ def get_setting_int(addon, key, default):
     """Read a numeric setting as int."""
     try:
         return int(addon.getSetting(key) or default)
-    except (TypeError, ValueError, Exception):
+    except (TypeError, ValueError):
         return default
 
 
@@ -96,8 +101,8 @@ def get_tmdb_api_key(addon=None):
             user_key = addon.getSetting("tmdb_api_key")
             if user_key:
                 return user_key
-        except Exception:
-            pass
+        except Exception as exc:
+            log_exception("settings.get_tmdb_api_key", exc, level=xbmc.LOGWARNING)
     return HIDDEN_TMDB_KEY
 
 
@@ -108,8 +113,8 @@ def get_tvdb_api_key(addon=None):
             user_key = addon.getSetting("tvdb_api_key")
             if user_key:
                 return user_key
-        except Exception:
-            pass
+        except Exception as exc:
+            log_exception("settings.get_tvdb_api_key", exc, level=xbmc.LOGWARNING)
     return HIDDEN_TVDB_KEY
 
 
@@ -120,8 +125,8 @@ def get_tvdb_api_pin(addon=None):
             user_pin = addon.getSetting("tvdb_api_pin")
             if user_pin:
                 return user_pin
-        except Exception:
-            pass
+        except Exception as exc:
+            log_exception("settings.get_tvdb_api_pin", exc, level=xbmc.LOGWARNING)
     return HIDDEN_TVDB_PIN
 
 
@@ -132,8 +137,8 @@ def get_fanarttv_api_key(addon=None):
             user_key = addon.getSetting("fanarttv_api_key")
             if user_key:
                 return user_key
-        except Exception:
-            pass
+        except Exception as exc:
+            log_exception("settings.get_fanarttv_api_key", exc, level=xbmc.LOGWARNING)
     return HIDDEN_FANARTTV_KEY
 
 
@@ -143,11 +148,13 @@ def _bool_setting(addon, key, default=False):
             return default
         try:
             addon = xbmcaddon.Addon()
-        except Exception:
+        except Exception as exc:
+            log_exception("settings._bool_setting", exc, level=xbmc.LOGWARNING)
             return default
     try:
         return str(addon.getSetting(key)).lower() == "true"
-    except Exception:
+    except Exception as exc:
+        log_exception("settings._bool_setting", exc, level=xbmc.LOGWARNING)
         return default
 
 
@@ -157,12 +164,13 @@ def _set_bool_setting(addon, key, value):
     if addon is None:
         try:
             addon = xbmcaddon.Addon()
-        except Exception:
+        except Exception as exc:
+            log_exception("settings._set_bool_setting", exc, level=xbmc.LOGWARNING)
             return
     try:
         addon.setSetting(key, "true" if value else "false")
-    except Exception:
-        pass
+    except Exception as exc:
+        log_exception("settings._set_bool_setting", exc, level=xbmc.LOGWARNING)
 
 
 def is_startup_notifications_enabled(addon=None):
@@ -187,11 +195,13 @@ def get_scrape_notify_frequency(addon=None):
             return "minimal"
         try:
             addon = xbmcaddon.Addon()
-        except Exception:
+        except Exception as exc:
+            log_exception("settings.get_scrape_notify_frequency", exc, level=xbmc.LOGWARNING)
             return "minimal"
     try:
         val = (addon.getSetting("scrape_notify_frequency") or "minimal").strip().lower()
-    except Exception:
+    except Exception as exc:
+        log_exception("settings.get_scrape_notify_frequency", exc, level=xbmc.LOGWARNING)
         return "minimal"
     return val if val in ("aggressive", "moderate", "minimal") else "minimal"
 
@@ -202,12 +212,24 @@ def get_scrape_notify_batch_size(addon=None):
             return 10
         try:
             addon = xbmcaddon.Addon()
-        except Exception:
+        except Exception as exc:
+            log_exception("settings.get_scrape_notify_batch_size", exc, level=xbmc.LOGWARNING)
             return 10
     try:
         return int(addon.getSetting("scrape_notify_batch_size") or 10)
-    except Exception:
+    except Exception as exc:
+        log_exception("settings.get_scrape_notify_batch_size", exc, level=xbmc.LOGWARNING)
         return 10
+
+
+def get_notification_cooldown(addon=None):
+    """Return the per-key notification cooldown in seconds (default 300)."""
+    if addon is None:
+        return 300
+    try:
+        return int(addon.getSetting("notification_cooldown_seconds") or 300)
+    except (TypeError, ValueError):
+        return 300
 
 
 def is_scrape_notify_movies(addon=None):

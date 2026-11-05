@@ -70,6 +70,9 @@ def test_update_show_metadata_anime_ids_none_when_not_anime(monkeypatch, http_cl
                 "languages": [],
             }
 
+        def get_episode_details(self, tmdb_id=None, tvdb_id=None, season=None, episode=None):
+            return None
+
     called = {"mal": False}
 
     class MockMALClient:

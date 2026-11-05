@@ -9,7 +9,7 @@ import json
 import time
 import xbmc
 
-from resources.lib.core.logger import log
+from resources.lib.core.telemetry import log
 from resources.lib.metadata.base import _BaseClient
 
 TVDB_BASE_URL = "https://api4.thetvdb.com/v4"

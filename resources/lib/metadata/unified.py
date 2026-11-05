@@ -5,9 +5,14 @@ Extracted from resources/lib/metadata.py as part of the file/folder
 reorganisation. No logic changes — pure structural split.
 """
 
+try:
+    import requests
+except ImportError:  # pragma: no cover - Kodi provides script.module.requests
+    requests = None
+
 import xbmc
 
-from resources.lib.core.logger import log
+from resources.lib.core.telemetry import log, log_exception
 from resources.lib.metadata.tmdb import TMDBClient
 from resources.lib.metadata.tvdb import TVDBClient
 
@@ -66,8 +71,8 @@ class MetadataClient:
                         tvdb_details = self.tvdb.get_tv_details(tvdb_id)
                         if tvdb_details:
                             details = self._merge_tv_details(details, tvdb_details)
-                    except Exception:
-                        pass
+                    except (requests.RequestException, ValueError, OSError) as exc:
+                        log_exception("unified.get_tv_details.tvdb_merge", exc, level=xbmc.LOGWARNING)
                 return details
             log(
                 f"BDIX metadata: TMDB TV details failed for tmdb_id={tmdb_id}, trying TVDB",
@@ -170,8 +175,8 @@ class MetadataClient:
                         )
                         if tvdb_details:
                             details = self._merge_episode_details(details, tvdb_details)
-                    except Exception:
-                        pass
+                    except (requests.RequestException, ValueError, OSError) as exc:
+                        log_exception("unified.get_episode_details.tvdb_merge", exc, level=xbmc.LOGWARNING)
                 return details
             log(
                 f"BDIX metadata: TMDB episode lookup failed for tmdb_id={tmdb_id} S{season:02d}E{episode:02d}, trying TVDB",

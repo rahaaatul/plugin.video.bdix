@@ -1,10 +1,21 @@
 """Metadata updaters for movies and shows."""
 
+try:
+    import requests
+except ImportError:  # pragma: no cover - Kodi provides script.module.requests
+    requests = None
+
 import json
 from concurrent.futures import ThreadPoolExecutor
 
+try:
+    import xbmc
+except ImportError:  # pragma: no cover - only outside Kodi
+    xbmc = None
+
 from resources.lib.core.extract import _extract_path_year
 from resources.lib.core.matcher import match_filename
+from resources.lib.core.telemetry import log_exception
 from resources.lib.metadata.anilist import AniListClient, MALClient
 from resources.lib.metadata.tmdb import TMDBClient
 from resources.lib.metadata.tvdb import TVDBClient
@@ -106,8 +117,8 @@ def update_movie_metadata(item, http_client, tmdb_client=None, addon=None):
                 details = tmdb.get_movie_details(tmdb_id)
                 if details:
                     tmdb_details = details
-        except Exception:
-            pass
+        except (requests.RequestException, json.JSONDecodeError, KeyError, TypeError) as exc:
+            log_exception("updater._fetch_tmdb", exc, level=xbmc.LOGWARNING)
 
     def _fetch_tvdb():
         nonlocal tvdb_id, tvdb_search
@@ -117,8 +128,8 @@ def update_movie_metadata(item, http_client, tmdb_client=None, addon=None):
             if search:
                 tvdb_id = int(search["tvdb_id"])
                 tvdb_search = search
-        except Exception:
-            pass
+        except (requests.RequestException, json.JSONDecodeError, KeyError, TypeError) as exc:
+            log_exception("updater._fetch_tvdb", exc, level=xbmc.LOGWARNING)
 
     # Run TMDB and TVDB lookups in parallel for the same movie file
     with ThreadPoolExecutor(max_workers=2) as executor:
@@ -227,8 +238,8 @@ def update_movie_metadata(item, http_client, tmdb_client=None, addon=None):
                                 studio = ", ".join(anilist_details["studios"])
                             if not country and anilist_details.get("countryOfOrigin"):
                                 country = anilist_details["countryOfOrigin"]
-        except Exception:
-            pass
+        except (requests.RequestException, json.JSONDecodeError, KeyError, TypeError) as exc:
+            log_exception("updater.update_movie_metadata.anime", exc, level=xbmc.LOGWARNING)
 
     _result = {
         "title": title,
@@ -319,8 +330,8 @@ def update_show_metadata(item, http_client, meta_client=None, addon=None):
                     find_result = meta.find_tmdb_id(tvdb_id, external_source="tvdb_id")
                     if find_result:
                         tmdb_id = find_result.get("tmdb_id")
-                except Exception:
-                    pass
+                except (requests.RequestException, json.JSONDecodeError, KeyError, TypeError) as exc:
+                    log_exception("updater.update_show_metadata.find_tmdb_id", exc, level=xbmc.LOGWARNING)
             if tmdb_id is not None or tvdb_id is not None:
                 show_details = meta.get_tv_details(tmdb_id=tmdb_id, tvdb_id=tvdb_id)
                 mal_id = None
@@ -346,10 +357,10 @@ def update_show_metadata(item, http_client, meta_client=None, addon=None):
                                             show_details["genres"] = anilist_details["genres"]
                                         if not show_details.get("studio") and anilist_details.get("studios"):
                                             show_details["studio"] = anilist_details["studios"]
-                    except Exception:
-                        pass
-    except Exception:
-        pass
+                    except (requests.RequestException, json.JSONDecodeError, KeyError, TypeError) as exc:
+                        log_exception("updater.update_show_metadata.anime", exc, level=xbmc.LOGWARNING)
+    except Exception as exc:
+        log_exception("updater.update_show_metadata", exc, level=xbmc.LOGWARNING)
 
     season = item.get("season")
     episode = item.get("episode")
@@ -379,8 +390,8 @@ def update_show_metadata(item, http_client, meta_client=None, addon=None):
                     if ep_details.get("uniqueids")
                     else None
                 )
-        except Exception:
-            pass
+        except (requests.RequestException, json.JSONDecodeError, KeyError, TypeError) as exc:
+            log_exception("updater.update_show_metadata.episode", exc, level=xbmc.LOGWARNING)
 
     return {
         "show_title": show_title,
