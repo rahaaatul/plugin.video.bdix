@@ -180,6 +180,14 @@ class TVDBClient(_BaseClient):
         studio = [n["name"] for n in response.get("networks", [])]
         country = [c["name"] for c in response.get("productionCountries", [])]
 
+        # Anime detection: Animation/Anime genre + JP/Japan country
+        genres_text = ", ".join(genres).lower()
+        country_text = ", ".join(country).lower()
+        anime = (
+            ("animation" in genres_text or "anime" in genres_text)
+            and ("jp" in country_text or "japan" in country_text)
+        )
+
         uniqueids = {"tvdb": str(response["id"])}
         if response.get("imdbId"):
             uniqueids["imdb"] = response.get("imdbId")
@@ -223,6 +231,7 @@ class TVDBClient(_BaseClient):
             "cast": cast,
             "uniqueids": uniqueids,
             "artwork": artwork,
+            "anime": 1 if anime else 0,
             "mediatype": "tvshow",
             "seasons_count": seasons_count,
             "source": "tvdb",
@@ -297,12 +306,6 @@ class TVDBClient(_BaseClient):
         artwork["fanart"] = backdrops
 
         return artwork
-
-    # --- Movie API stubs (TVDB is TV-only; MetadataClient falls back to TMDB) ---
-
-    def search_movie(self, title, year=None):
-        """TVDB has no movie search. Returns None so MetadataClient falls back to TMDB."""
-        return None
 
     def get_movie_details(self, tmdb_id):
         """TVDB has no movie details. Returns None so MetadataClient falls back to TMDB."""

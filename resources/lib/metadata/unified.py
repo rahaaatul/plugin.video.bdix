@@ -103,6 +103,15 @@ class MetadataClient:
             if merged.get(field) is None and fallback.get(field) is not None:
                 merged[field] = fallback[field]
 
+        # Anime flag: TMDB primary (1/0), TVDB fallback
+        if (merged.get("anime") is None or merged.get("anime") == 0) and fallback.get("anime"):
+            merged["anime"] = fallback["anime"]
+
+        # Anime ID fields: any non-None value wins
+        for field in ("anidb_id", "anilist_id", "mal_id"):
+            if not merged.get(field) and fallback.get(field):
+                merged[field] = fallback[field]
+
         # Year / premiered
         if not merged.get("year") and fallback.get("year"):
             merged["year"] = fallback["year"]

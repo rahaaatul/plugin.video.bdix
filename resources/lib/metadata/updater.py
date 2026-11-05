@@ -5,6 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 from resources.lib.core.extract import _extract_path_year
 from resources.lib.core.matcher import match_filename
+from resources.lib.metadata.anilist import AniListClient, MALClient
 from resources.lib.metadata.tmdb import TMDBClient
 from resources.lib.metadata.tvdb import TVDBClient
 from resources.lib.metadata.unified import MetadataClient
@@ -205,6 +206,30 @@ def update_movie_metadata(item, http_client, tmdb_client=None, addon=None):
     elif _anime and not genres:
         genres = "Anime"
 
+    # MAL canonical search -> AniList ID mapping (anime only)
+    mal_id = None
+    anilist_id = None
+    if _anime:
+        try:
+            mal_client = MALClient()
+            anilist_client = AniListClient()
+            mal_result = mal_client.search_anime(title, year=year)
+            if mal_result:
+                mal_id = mal_result.get("mal_id")
+                if mal_id:
+                    anilist_id = anilist_client.map_from_mal(mal_id)
+                    if anilist_id:
+                        anilist_details = anilist_client.get_anime_by_id(anilist_id)
+                        if anilist_details:
+                            if not genres and anilist_details.get("genres"):
+                                genres = ", ".join(anilist_details["genres"])
+                            if not studio and anilist_details.get("studios"):
+                                studio = ", ".join(anilist_details["studios"])
+                            if not country and anilist_details.get("countryOfOrigin"):
+                                country = anilist_details["countryOfOrigin"]
+        except Exception:
+            pass
+
     _result = {
         "title": title,
         "year": year,
@@ -229,8 +254,8 @@ def update_movie_metadata(item, http_client, tmdb_client=None, addon=None):
         "cast": cast,
         "uniqueids": uniqueids,
         "anidb_id": None,
-        "anilist_id": None,
-        "mal_id": None,
+        "anilist_id": anilist_id,
+        "mal_id": mal_id,
     }
     if title and cache_key is not None:
         _MOVIE_CACHE[cache_key] = _result
@@ -259,6 +284,8 @@ def update_show_metadata(item, http_client, meta_client=None, addon=None):
 
     tvdb_id = None
     tmdb_id = None
+    mal_id = None
+    anilist_id = None
     show_details = None
     try:
         search = meta.search_tvshow(show_title, year=show_year)
@@ -296,11 +323,31 @@ def update_show_metadata(item, http_client, meta_client=None, addon=None):
                     pass
             if tmdb_id is not None or tvdb_id is not None:
                 show_details = meta.get_tv_details(tmdb_id=tmdb_id, tvdb_id=tvdb_id)
+                mal_id = None
+                anilist_id = None
                 if show_details and _is_show_anime(show_details):
                     sd_genres = show_details.get("genres", [])
                     if "Anime" not in sd_genres:
                         sd_genres.append("Anime")
                         show_details["genres"] = sd_genres
+                    # MAL canonical search -> AniList ID mapping
+                    try:
+                        mal_client = MALClient()
+                        anilist_client = AniListClient()
+                        mal_result = mal_client.search_anime(show_title, year=show_year)
+                        if mal_result:
+                            mal_id = mal_result.get("mal_id")
+                            if mal_id:
+                                anilist_id = anilist_client.map_from_mal(mal_id)
+                                if anilist_id:
+                                    anilist_details = anilist_client.get_anime_by_id(anilist_id)
+                                    if anilist_details:
+                                        if not show_details.get("genres") and anilist_details.get("genres"):
+                                            show_details["genres"] = anilist_details["genres"]
+                                        if not show_details.get("studio") and anilist_details.get("studios"):
+                                            show_details["studio"] = anilist_details["studios"]
+                    except Exception:
+                        pass
     except Exception:
         pass
 
@@ -344,8 +391,8 @@ def update_show_metadata(item, http_client, meta_client=None, addon=None):
         "tmdb_id": tmdb_id,
         "anime": 1 if _is_show_anime(show_details) else 0,
         "anidb_id": None,
-        "anilist_id": None,
-        "mal_id": None,
+        "anilist_id": anilist_id,
+        "mal_id": mal_id,
         "show_details": show_details,
         "ep_title": ep_title,
         "ep_plot": ep_plot,

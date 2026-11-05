@@ -119,6 +119,7 @@ def movie_to_item(movie: dict) -> dict:
         is_playable = False
 
     return {
+        "id": movie.get("id"),
         "tmdb_id": movie.get("tmdb_id"),
         "tvdb_id": movie.get("tvdb_id"),
         "anime": movie.get("anime"),

@@ -552,13 +552,27 @@ def browse_movies(addon_handle, base_url):
                 },
                 "themoviedb",
             )
-        if item.get("tmdb_id") or item.get("tvdb_id"):
+        if item.get("anidb_id") or item.get("anilist_id") or item.get("mal_id") or item.get("tmdb_id") or item.get("tvdb_id"):
             ids = {}
+            # AniDB is primary UniqueID for anime, then AniList, MAL, TMDB, TVDB
+            if item.get("anidb_id"):
+                ids["anidb"] = str(item["anidb_id"])
+            if item.get("anilist_id"):
+                ids["anilist"] = str(item["anilist_id"])
+            if item.get("mal_id"):
+                ids["mal"] = str(item["mal_id"])
             if item.get("tmdb_id"):
                 ids["tmdb"] = str(item["tmdb_id"])
             if item.get("tvdb_id"):
                 ids["tvdb"] = str(item["tvdb_id"])
-            infotag.setUniqueIDs(ids, "tmdb")
+            primary = "anidb" if item.get("anidb_id") else (
+                "anilist" if item.get("anilist_id") else (
+                    "mal" if item.get("mal_id") else (
+                        "tmdb" if item.get("tmdb_id") else "tvdb"
+                    )
+                )
+            )
+            infotag.setUniqueIDs(ids, primary)
         if item.get("uniqueids"):
             try:
                 uid = json.loads(item["uniqueids"])
@@ -576,18 +590,19 @@ def browse_movies(addon_handle, base_url):
         # Expose TMDB/TVDB ids so Kodi/TMDb Helper can match this item
         listitem.setProperty("tmdb_id", str(item.get("tmdb_id") or ""))
         listitem.setProperty("tvdb_id", str(item.get("tvdb_id") or ""))
-        if item.get("tmdb_id"):
-            listitem.setProperty("UniqueID.tmdb", str(item["tmdb_id"]))
-        if item.get("tvdb_id"):
-            listitem.setProperty("UniqueID.tvdb", str(item["tvdb_id"]))
         if item.get("anime"):
             listitem.setProperty("anime", str(item["anime"]))
+        # AniDB is primary UniqueID for anime, then AniList, MAL, TMDB, TVDB
         if item.get("anidb_id"):
             listitem.setProperty("UniqueID.anidb", str(item["anidb_id"]))
         if item.get("anilist_id"):
             listitem.setProperty("UniqueID.anilist", str(item["anilist_id"]))
         if item.get("mal_id"):
             listitem.setProperty("UniqueID.mal", str(item["mal_id"]))
+        if item.get("tmdb_id"):
+            listitem.setProperty("UniqueID.tmdb", str(item["tmdb_id"]))
+        if item.get("tvdb_id"):
+            listitem.setProperty("UniqueID.tvdb", str(item["tvdb_id"]))
         if item.get("year"):
             listitem.setProperty("year", str(item["year"]))
         if item.get("mpaa"):
@@ -820,13 +835,27 @@ def browse_tvshows(addon_handle, base_url):
                 },
                 "themoviedb",
             )
-        if show.get("tmdb_id") or show.get("tvdb_id"):
+        if show.get("anidb_id") or show.get("anilist_id") or show.get("mal_id") or show.get("tmdb_id") or show.get("tvdb_id"):
             ids = {}
+            # AniDB is primary UniqueID for anime, then AniList, MAL, TMDB, TVDB
+            if show.get("anidb_id"):
+                ids["anidb"] = str(show["anidb_id"])
+            if show.get("anilist_id"):
+                ids["anilist"] = str(show["anilist_id"])
+            if show.get("mal_id"):
+                ids["mal"] = str(show["mal_id"])
             if show.get("tmdb_id"):
                 ids["tmdb"] = str(show["tmdb_id"])
             if show.get("tvdb_id"):
                 ids["tvdb"] = str(show["tvdb_id"])
-            infotag.setUniqueIDs(ids, "tmdb")
+            primary = "anidb" if show.get("anidb_id") else (
+                "anilist" if show.get("anilist_id") else (
+                    "mal" if show.get("mal_id") else (
+                        "tmdb" if show.get("tmdb_id") else "tvdb"
+                    )
+                )
+            )
+            infotag.setUniqueIDs(ids, primary)
         if show.get("uniqueids"):
             try:
                 uid = json.loads(show["uniqueids"])
@@ -844,18 +873,19 @@ def browse_tvshows(addon_handle, base_url):
         # Properties
         listitem.setProperty("tmdb_id", str(show.get("tmdb_id") or ""))
         listitem.setProperty("tvdb_id", str(show.get("tvdb_id") or ""))
-        if show.get("tmdb_id"):
-            listitem.setProperty("UniqueID.tmdb", str(show["tmdb_id"]))
-        if show.get("tvdb_id"):
-            listitem.setProperty("UniqueID.tvdb", str(show["tvdb_id"]))
         if show.get("anime"):
             listitem.setProperty("anime", str(show["anime"]))
+        # AniDB is primary UniqueID for anime, then AniList, MAL, TMDB, TVDB
         if show.get("anidb_id"):
             listitem.setProperty("UniqueID.anidb", str(show["anidb_id"]))
         if show.get("anilist_id"):
             listitem.setProperty("UniqueID.anilist", str(show["anilist_id"]))
         if show.get("mal_id"):
             listitem.setProperty("UniqueID.mal", str(show["mal_id"]))
+        if show.get("tmdb_id"):
+            listitem.setProperty("UniqueID.tmdb", str(show["tmdb_id"]))
+        if show.get("tvdb_id"):
+            listitem.setProperty("UniqueID.tvdb", str(show["tvdb_id"]))
         if show.get("year"):
             listitem.setProperty("year", str(show["year"]))
         if show.get("mpaa"):
