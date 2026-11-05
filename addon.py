@@ -11,7 +11,6 @@ import sys
 import threading
 import time
 import xbmc
-import xbmcaddon
 import xbmcgui
 import xbmcplugin
 import xbmcvfs
@@ -23,6 +22,7 @@ from resources.lib.core.library import _parse_artwork, movie_to_item, select_sou
 from resources.lib.core.schedule import is_scrape_due
 from resources.lib.core.servers import SERVERS as _all_servers
 from resources.lib.core.settings import (
+    _get_addon,
     get_scrape_notify_batch_size,
     get_scrape_notify_frequency,
     is_first_run_index_prompt_shown,
@@ -47,7 +47,7 @@ from resources.lib.core.telemetry import (
 from resources.lib.db.manager import DatabaseManager
 from resources.lib.scrape.pipelines.universal_pipeline import run_universal_pipeline
 
-ADDON = xbmcaddon.Addon()
+ADDON = _get_addon()
 ADDON_ID = ADDON.getAddonInfo("id")
 ADDON_NAME = ADDON.getAddonInfo("name")
 DB_PATH = xbmcvfs.translatePath("special://temp/plugin.video.bdix")
@@ -104,6 +104,35 @@ def get_servers():
     """Return all server URLs sourced from providers."""
     return list(_all_servers)
 
+
+def _expose_available_art(listitem, item):
+    """Expose every artwork URL from the database artwork JSON to Kodi."""
+    try:
+        aw = json.loads(item.get("artwork") or "{}") or {}
+    except (ValueError, TypeError):
+        aw = {}
+    fanart_urls = []
+    for arttype, images in aw.items():
+        if not isinstance(images, list):
+            continue
+        for img in images:
+            if not isinstance(img, dict) or not img.get("url"):
+                continue
+            url = img["url"]
+            preview = img.get("preview") or url
+            try:
+                listitem.addAvailableArtwork(url, arttype, preview=preview)
+            except TypeError:
+                try:
+                    listitem.addAvailableArtwork(url, arttype)
+                except Exception:
+                    pass
+            if arttype == "fanart":
+                fanart_urls.append({"image": url, "preview": preview})
+    try:
+        listitem.setAvailableFanart(fanart_urls)
+    except Exception:
+        pass
 
 def _mark_scrape_complete(stats):
     """Record scrape completion state in settings.
@@ -535,6 +564,10 @@ def browse_movies(addon_handle, base_url):
             infotag.setStudios(item["studio"].split(", "))
         if item.get("country"):
             infotag.setCountries(item["country"].split(", "))
+        if item.get("writers"):
+            infotag.setWriters(item["writers"].split(", "))
+        if item.get("directors"):
+            infotag.setDirectors(item["directors"].split(", "))
         if item.get("premiered"):
             infotag.setPremiered(item["premiered"])
         if item.get("rating") is not None:
@@ -543,16 +576,23 @@ def browse_movies(addon_handle, base_url):
             infotag.setDuration(int(item["runtime"]))
         if item.get("vote_count") is not None:
             infotag.setTop250(0)  # placeholder; top250 is a different field
-        if item.get("rating") is not None:
-            infotag.setRatings(
-                {
-                    "themoviedb": (
-                        float(item["rating"] or 0),
-                        int(item.get("vote_count") or 0),
-                    )
-                },
-                "themoviedb",
-            )
+        ratings = {}
+        try:
+            ratings = json.loads(item.get("ratings") or "{}") or {}
+        except (ValueError, TypeError):
+            ratings = {}
+        if not ratings and item.get("rating") is not None:
+            ratings = {
+                "themoviedb": (
+                    float(item["rating"] or 0),
+                    int(item.get("vote_count") or 0),
+                )
+            }
+        if ratings:
+            norm = {k: (float(v[0]), int(v[1])) for k, v in ratings.items() if isinstance(v, (list, tuple)) and len(v) >= 2}
+            if norm:
+                default = "themoviedb" if "themoviedb" in norm else next(iter(norm))
+                infotag.setRatings(norm, default)
         if item.get("anidb_id") or item.get("anilist_id") or item.get("mal_id") or item.get("tmdb_id") or item.get("tvdb_id"):
             ids = {}
             # AniDB is primary UniqueID for anime, then AniList, MAL, TMDB, TVDB
@@ -587,6 +627,26 @@ def browse_movies(addon_handle, base_url):
         art = _parse_artwork(item)
         if art:
             listitem.setArt(art)
+        _expose_available_art(listitem, item)
+
+        cast_raw = item.get("cast")
+        if cast_raw:
+            try:
+                cast_list = json.loads(cast_raw) if isinstance(cast_raw, str) else cast_raw
+                actors = [
+                    xbmc.Actor(
+                        c.get("name", "") if isinstance(c, dict) else "",
+                        c.get("role", "") if isinstance(c, dict) else "",
+                        c.get("order", 0) if isinstance(c, dict) else 0,
+                        c.get("thumbnail", "") if isinstance(c, dict) else "",
+                    )
+                    for c in (cast_list or [])
+                    if isinstance(c, dict)
+                ]
+                if actors:
+                    infotag.setCast(actors)
+            except (ValueError, TypeError):
+                pass
 
         # Expose TMDB/TVDB ids so Kodi/TMDb Helper can match this item
         listitem.setProperty("tmdb_id", str(item.get("tmdb_id") or ""))
@@ -619,7 +679,7 @@ def browse_movies(addon_handle, base_url):
                 pass
 
         # Playable: route through this addon's play action
-        play_url = build_url(base_url, action="play", tmdb_id=str(item["id"]))
+        play_url = build_url(base_url, action="play", tmdb_id=str(item["tmdb_id"]))
         listitem.setProperty("IsPlayable", "true")
 
         xbmcplugin.addDirectoryItem(
@@ -713,7 +773,13 @@ def browse(addon_handle, base_url):
 def play(addon_handle, tmdb_id_str):
     """Resolve a movie by TMDB id to a direct playable URL."""
     log(f"play(): resolving tmdb_id={tmdb_id_str}")
-    tmdb_id = int(tmdb_id_str)
+    try:
+        tmdb_id = int(tmdb_id_str)
+    except (TypeError, ValueError):
+        log(f"play(): invalid tmdb_id={tmdb_id_str!r}")
+        notify_error("Movie not found")
+        xbmcplugin.setResolvedUrl(addon_handle, False, xbmcgui.ListItem())
+        return
 
     db_manager = get_database()
     try:
@@ -820,22 +886,31 @@ def browse_tvshows(addon_handle, base_url):
             infotag.setStudios(show["studio"].split(", "))
         if show.get("country"):
             infotag.setCountries(show["country"].split(", "))
+        if show.get("writers"):
+            infotag.setWriters(show["writers"].split(", "))
         if show.get("premiered"):
             infotag.setPremiered(show["premiered"])
         if show.get("rating") is not None:
             infotag.setUserRating(round(show["rating"]))
         if show.get("vote_count") is not None:
             infotag.setTop250(0)
-        if show.get("rating") is not None:
-            infotag.setRatings(
-                {
-                    "themoviedb": (
-                        float(show["rating"] or 0),
-                        int(show.get("vote_count") or 0),
-                    )
-                },
-                "themoviedb",
-            )
+        ratings = {}
+        try:
+            ratings = json.loads(show.get("ratings") or "{}") or {}
+        except (ValueError, TypeError):
+            ratings = {}
+        if not ratings and show.get("rating") is not None:
+            ratings = {
+                "themoviedb": (
+                    float(show["rating"] or 0),
+                    int(show.get("vote_count") or 0),
+                )
+            }
+        if ratings:
+            norm = {k: (float(v[0]), int(v[1])) for k, v in ratings.items() if isinstance(v, (list, tuple)) and len(v) >= 2}
+            if norm:
+                default = "themoviedb" if "themoviedb" in norm else next(iter(norm))
+                infotag.setRatings(norm, default)
         if show.get("anidb_id") or show.get("anilist_id") or show.get("mal_id") or show.get("tmdb_id") or show.get("tvdb_id"):
             ids = {}
             # AniDB is primary UniqueID for anime, then AniList, MAL, TMDB, TVDB
@@ -870,6 +945,26 @@ def browse_tvshows(addon_handle, base_url):
         art = _parse_artwork(show)
         if art:
             listitem.setArt(art)
+        _expose_available_art(listitem, show)
+
+        cast_raw = show.get("cast")
+        if cast_raw:
+            try:
+                cast_list = json.loads(cast_raw) if isinstance(cast_raw, str) else cast_raw
+                actors = [
+                    xbmc.Actor(
+                        c.get("name", "") if isinstance(c, dict) else "",
+                        c.get("role", "") if isinstance(c, dict) else "",
+                        c.get("order", 0) if isinstance(c, dict) else 0,
+                        c.get("thumbnail", "") if isinstance(c, dict) else "",
+                    )
+                    for c in (cast_list or [])
+                    if isinstance(c, dict)
+                ]
+                if actors:
+                    infotag.setCast(actors)
+            except (ValueError, TypeError):
+                pass
 
         # Properties
         listitem.setProperty("tmdb_id", str(show.get("tmdb_id") or ""))
@@ -962,13 +1057,16 @@ def browse_seasons(addon_handle, base_url, show_tmdb_id_str):
     for season in seasons:
         season_num = season["season"]
         season_count += 1
-        listitem = xbmcgui.ListItem(f"Season {season_num}")
+        season_title = season.get("title") or f"Season {season_num}"
+        listitem = xbmcgui.ListItem(season_title)
         infotag = listitem.getVideoInfoTag()
         infotag.setMediaType("season")
-        infotag.setTitle(f"Season {season_num}")
+        infotag.setTitle(season_title)
         if season.get("plot"):
             infotag.setPlot(season["plot"])
-        if show.get("poster_url"):
+        if season.get("poster_url"):
+            listitem.setArt({"thumb": season["poster_url"], "poster": season["poster_url"]})
+        elif show.get("poster_url"):
             listitem.setArt({"thumb": show["poster_url"]})
 
         # Browse into episodes of this season
@@ -1063,6 +1161,29 @@ def browse_episodes(addon_handle, base_url, show_tmdb_id_str, season_str):
             art["fanart"] = ep["backdrop_url"]
         if art:
             listitem.setArt(art)
+
+        # Cast (guest stars)
+        ep_cast_raw = ep.get("cast")
+        if ep_cast_raw:
+            try:
+                ep_cast_list = json.loads(ep_cast_raw) if isinstance(ep_cast_raw, str) else ep_cast_raw
+                actors = [
+                    xbmc.Actor(
+                        c.get("name", "") if isinstance(c, dict) else "",
+                        c.get("role", "") if isinstance(c, dict) else "",
+                        c.get("order", 0) if isinstance(c, dict) else 0,
+                        c.get("thumbnail", "") if isinstance(c, dict) else "",
+                    )
+                    for c in (ep_cast_list or [])
+                    if isinstance(c, dict)
+                ]
+                if actors:
+                    infotag.setCast(actors)
+            except (ValueError, TypeError):
+                pass
+
+        if ep.get("writers"):
+            infotag.setWriters(ep["writers"].split(", "))
 
         # Playable: route through play_episode action
         play_url = build_url(

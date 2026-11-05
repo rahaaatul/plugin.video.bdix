@@ -50,7 +50,9 @@ def _addon_name(addon: Any | None) -> str:
     """Return the addon display name, defaulting to ``BDIX``."""
     if addon is None and xbmcaddon is not None:
         try:
-            addon = xbmcaddon.Addon()
+            from resources.lib.core.settings import _get_addon
+
+            addon = _get_addon()
         except Exception:
             addon = None
     if addon is not None:
@@ -92,7 +94,7 @@ def log(msg: str, level: int | None = None, addon: Any | None = None, prefix: st
     if xbmc is None:
         return
     if level is None:
-        level = getattr(xbmc, "LOGDEBUG", 0)
+        level = getattr(xbmc, "LOGINFO", 1)
     debug_level = getattr(xbmc, "LOGDEBUG", 0)
     if level == debug_level and not _debug_enabled(addon):
         return

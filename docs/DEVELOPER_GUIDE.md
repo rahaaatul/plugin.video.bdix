@@ -206,10 +206,10 @@ special://temp/plugin.video.bdix/
 ```
 
 - Each **year** gets its own SQLite file. Movies and TV never reference each other, so corruption in one year's DB doesn't affect others.
-- `movies` table: one row per TMDB id (or pseudo-id for unmatched items), with full TMDB metadata.
+- `movies` table: one row per TMDB id (or pseudo-id for unmatched items), with full TMDB metadata (including `writers`, `directors`, `cast`, `ratings`).
 - `sources` table: one row per playable URL, ranked by quality (`rank` column: 2160p=4 … sd=0).
 - `scanned_folders` table: tracks folder path + file count for incremental rescans.
-- `shows`/`seasons`/`episodes` tables mirror the movie schema for TV.
+- `shows` table: one row per show (including `writers`, `cast`, `ratings`); `seasons` table stores per-season title/overview/poster; `episodes` table stores per-episode metadata including `cast` and `writers`.
 
 ---
 
@@ -246,7 +246,7 @@ special://temp/plugin.video.bdix/
 Two helpers were extracted to eliminate duplication across the indexing and artwork-rendering code:
 
 **`_parse_artwork(item)`** (line ~106)
-Parses artwork from a database record dict and returns a dict of Kodi art keys (`poster`, `thumb`, `fanart`, `clearlogo`, `keyart`, `set.poster`, `set.fanart`). Used by `browse()` and `browse_tvshows()`. Note: `browse_episodes()` and `play_episode()` still build artwork inline and have not yet been migrated to this helper.
+Parses artwork from a database record dict and returns a dict of Kodi art keys (`poster`, `thumb`, `fanart`, `landscape`, `clearlogo`, `keyart`, `set.poster`, `set.fanart`, `set.landscape`, `set.keyart`). Used by `browse()` and `browse_tvshows()`. Note: `browse_episodes()` and `play_episode()` still build artwork inline and have not yet been migrated to this helper.
 
 **`_run_indexing_with_progress(dialog_title, thread_target, stats_defaults, notification_msg=None, on_complete=None)`** (line ~142)
 Runs an indexing scrape on a background thread with a cancelable Kodi progress dialog. Parameters:
@@ -265,10 +265,10 @@ All four indexing actions (`index`, `index_tv`, `index_all`, `_run_startup_index
 
 | Subpackage | Modules | Purpose |
 |------------|---------|---------|
-| `core/` | `servers`, `http`, `matcher`, `library`, `schedule`, `settings`, `extract` | Pure, Kodi-free logic: server URL lists, HTTP client, filename matching, library helpers, scheduling, settings, path/year extraction |
+| `core/` | `servers`, `http`, `matcher`, `library`, `schedule`, `settings`, `extract`, `score`, `telemetry` | Pure, Kodi-free logic: server URL lists, HTTP client, filename matching, library helpers, scheduling, settings, path/year extraction, score normalization, logging/notifications (telemetry) |
 | `db/` | `base`, `movies`, `shows`, `manager` | Persistence layer: `_BaseDB` + `QUALITY_RANK`, `MovieDatabase`, `ShowDatabase`, `DatabaseManager` (per-year multi-DB coordinator) |
-| `scrape/` | `scraper`, `movie_pipeline`, `tv_pipeline`, `parallel`, `incremental`, `service_cycle` | Indexing pipelines: `H5aiScraper`, `run_scrape`, `run_scrape_tv`, `run_scrape_all`, `run_scrape_incremental`, `run_indexing_cycle` |
-| `metadata/` | `base`, `tmdb`, `tvdb`, `unified` | Metadata enrichment: `_BaseClient`, `TMDBClient`, `TVDBClient`, `MetadataClient` + `lookup_*` helpers |
+| `scrape/` | `universal_pipeline`, `service_cycle`, `providers/`, `providers/registry`, `providers/provider_loader` | Indexing pipelines: `run_universal_pipeline`, `run_indexing_cycle`, provider-based scraping (DhakaFlix, etc.) |
+| `metadata/` | `base`, `tmdb`, `tvdb`, `anilist`, `unified`, `updater` | Metadata enrichment: `_BaseClient`, `TMDBClient`, `TVDBClient`, `AniListClient`, `MetadataClient` + `lookup_*` helpers, `update_movie_metadata`/`update_show_metadata` |
 
 Each subpackage has its own `__init__.py` with docstring + `__all__`.
 
@@ -303,7 +303,7 @@ Each subpackage has its own `__init__.py` with docstring + `__all__`.
 Two helpers were extracted to eliminate duplication across the indexing and artwork-rendering code:
 
 **`_parse_artwork(item)`** — moved to `resources/lib/core/library.py`
-Parses artwork from a database record dict and returns a dict of Kodi art keys (`poster`, `thumb`, `fanart`, `clearlogo`, `keyart`, `set.poster`, `set.fanart`). Used by `browse()` and `browse_tvshows()`.
+Parses artwork from a database record dict and returns a dict of Kodi art keys (`poster`, `thumb`, `fanart`, `landscape`, `clearlogo`, `keyart`, `set.poster`, `set.fanart`, `set.landscape`, `set.keyart`). Used by `browse()` and `browse_tvshows()`.
 
 **`_run_indexing_with_progress(dialog_title, thread_target, stats_defaults, notification_msg=None, on_complete=None)`** (line ~142)
 Runs an indexing scrape on a background thread with a cancelable Kodi progress dialog. Parameters:
@@ -321,26 +321,29 @@ All four indexing actions (`index`, `index_tv`, `index_all`, `_run_startup_index
 | Subpackage / Module | Key Classes / Functions |
 |---------------------|------------------------|
 | `core/servers.py` | `MOVIE_SERVERS` — single source of truth for movie server URL lists |
-| `core/http.py` | `HttpClient(delay, user_agent)` — `get/head/post` returning `(ok, body, error)` |
+| `core/http.py` | `HttpClient(delay, user_agent)` — `get/head/post` returning `(ok, body, error)` (requests-backed) |
 | `core/matcher.py` | `match_filename(filename, path_year=None)` → `(title, year, confidence)` |
-| `core/library.py` | `select_source(sources, mode)`, `movie_to_item(movie)`, `_parse_artwork(item)` |
+| `core/library.py` | `select_source(sources, mode)`, `movie_to_item(movie)` (now with `writers`, `directors`), `_parse_artwork(item)` (now with `landscape`, `set.landscape`, `set.keyart`) |
 | `core/schedule.py` | `interval_to_seconds(itype, value)`, `parse_interval_setting(itype, value)`, `is_scrape_due(last_scrape, itype, value)` |
-| `core/settings.py` | `get_setting`, `get_setting_int`, `get_servers`, `pseudo_id` |
+| `core/settings.py` | `get_setting`, `get_setting_int`, `get_servers`, `pseudo_id`, `_get_addon` (cached `xbmcaddon.Addon` instance), `get_fanarttv_api_key` |
 | `core/extract.py` | `_extract_path_year(path)` — extracts 4-digit year from folder path |
+| `core/score.py` | Score normalization helpers |
+| `core/telemetry.py` | `log`, `log_exception`, `notify_*`, `ProgressOverlay`, `_addon_name` (logging/notification helpers) |
 | `db/base.py` | `_BaseDB`, `QUALITY_RANK` |
-| `db/movies.py` | `MovieDatabase` — `upsert_movie`, `get_movie`, `list_movies`, `add_source`, `upsert_scanned_folder`, `get_scanned_folder` |
-| `db/shows.py` | `ShowDatabase` — `upsert_tvshow`, `get_tvshow`, `list_tvshows`, `upsert_season`, `upsert_episode`, `get_episode` |
+| `db/movies.py` | `MovieDatabase` — `upsert_movie` (now with `writers`, `directors`), `get_movie`, `list_movies`, `add_source`, `upsert_scanned_folder`, `get_scanned_folder` |
+| `db/shows.py` | `ShowDatabase` — `upsert_tvshow` (now with `writers`, `cast`), `get_tvshow`, `list_tvshows`, `upsert_season` (title/overview/poster), `upsert_episode` (now with `cast`, `writers`), `get_episode` |
 | `db/manager.py` | `DatabaseManager` — per-year multi-DB coordinator |
-| `scrape/scraper.py` | `H5aiScraper`, `scrape()`, `scrape_tv()` |
-| `scrape/movie_pipeline.py` | `run_scrape()` |
-| `scrape/tv_pipeline.py` | `run_scrape_tv()` |
-| `scrape/parallel.py` | `run_scrape_all()` |
-| `scrape/incremental.py` | `run_scrape_incremental()` |
+| `scrape/universal_pipeline.py` | `run_universal_pipeline()` — single scrape cycle for movies/TV |
 | `scrape/service_cycle.py` | `run_indexing_cycle()` |
+| `scrape/providers/` | Provider registry + DhakaFlix provider modules |
+| `scrape/providers/registry.py` | Provider registry |
+| `scrape/providers/provider_loader.py` | Provider loader |
 | `metadata/base.py` | `_BaseClient` — rate-limited HTTP client |
-| `metadata/tmdb.py` | `TMDBClient` |
+| `metadata/tmdb.py` | `TMDBClient` (movie `writers`/`directors`, TV `writers`, trailers, `get_season_details`, `get_fanarttv_artwork`, `_merge_fanarttv`, episode `cast`) |
 | `metadata/tvdb.py` | `TVDBClient` |
-| `metadata/unified.py` | `MetadataClient` (TMDB primary, TVDB fallback), `lookup_movie`, `lookup_tvshow`, `lookup_episode` |
+| `metadata/anilist.py` | `AniListClient` |
+| `metadata/unified.py` | `MetadataClient` (TMDB primary, TVDB fallback; merges `writers`), `lookup_movie`, `lookup_tvshow`, `lookup_episode` |
+| `metadata/updater.py` | `update_movie_metadata`, `update_show_metadata` (now `writers`, `directors`, `ratings`, `ep_cast`, `ep_writers`, `show_ratings`) |
 | `doctor.py` | `Doctor`, `run_doctor()` |
 
 ### Tests
@@ -350,6 +353,8 @@ Located in `tests/` mirroring the subpackage structure:
 | Test file | Covers |
 |-----------|--------|
 | `tests/core/test_matcher.py` | Filename → (title, year, confidence) extraction |
+| `tests/core/test_score.py` | Score normalization |
+| `tests/core/test_telemetry.py` | Telemetry logging/notifications |
 | `tests/core/test_schedule.py` | Interval parsing, scrape-due logic |
 | `tests/core/test_library.py` | `select_source` modes, `movie_to_item`, `_parse_artwork` |
 | `tests/core/test_servers.py` | `MOVIE_SERVERS` single source of truth |
@@ -359,7 +364,12 @@ Located in `tests/` mirroring the subpackage structure:
 | `tests/db/test_movies.py` | SQLite schema, upsert dedup, source ranking, composite `scanned_folders` key |
 | `tests/db/test_shows.py` | TV show/season/episode CRUD |
 | `tests/scrape/test_scraper.py` | h5ai HTML parsing, recursion, quality inference |
+| `tests/scrape/test_providers.py` | Provider registry/loader |
+| `tests/scrape/test_universal_pipeline.py` | Universal pipeline |
+| `tests/scrape/test_service_cycle.py` | Service cycle |
 | `tests/metadata/test_unified.py` | `MetadataClient` + `lookup_*` helpers |
+| `tests/metadata/test_anilist.py` | AniList client |
+| `tests/metadata/test_updater.py` | `update_movie_metadata` / `update_show_metadata` |
 | `tests/test_doctor.py` | `Doctor` similarity + normalization |
 
 Each file is a standalone pytest module with Kodi mocks at the top.
@@ -371,9 +381,9 @@ Each file is a standalone pytest module with Kodi mocks at the top.
 ### Language & Style
 
 - **Python 3**, targeting Kodi Omega's embedded interpreter (Python 3.x).
-- Standard library only for runtime code (`urllib`, `html.parser`, `sqlite3`, `threading`, `re`, `json`, `time`, `hashlib`). No `requests`, no `beautifulsoup`, no third-party packages.
+- Runtime code may use `requests` (`script.module.requests` in Kodi) in addition to the standard library; import it defensively with `try/except ImportError` since it is unavailable outside Kodi. No `beautifulsoup` or other third-party packages.
 - **Docstrings** on all public functions and classes (one-line summary + Args/Returns sections where non-trivial).
-- **Logging** via `resources.lib.core.logger.log(msg, level=...)` (wraps `xbmc.log`). Default level `LOGDEBUG`. Only `LOGDEBUG` is gated by the addon `debug` setting / Kodi global debug; `LOGINFO`+ always emit. Prefix with `"BDIX:"` or `"BDIX <component>:"`. Use `xbmc.LOGFATAL` for unrecoverable. Avoid `LOGNOTICE`/`LOGSEVERE` (removed in v19).
+- **Logging** via `resources.lib.core.logger.log(msg, level=...)` (wraps `xbmc.log`). Default level `LOGINFO` (when no level is passed). Only `LOGDEBUG` is gated by the addon `debug` setting / Kodi global debug; `LOGINFO`+ always emit. Prefix with `"BDIX:"` or `"BDIX <component>:"`. Use `xbmc.LOGFATAL` for unrecoverable. Avoid `LOGNOTICE`/`LOGSEVERE` (removed in v19).
 - **Error handling**: defensive `try/except` around network and DB calls; log and continue rather than crash. Per-server exceptions are captured in `stats["errors"]` and do not abort the whole scrape.
 - **Type hints**: used sparingly (see `http_client.py` for `Optional`/`annotations`). Not required everywhere.
 

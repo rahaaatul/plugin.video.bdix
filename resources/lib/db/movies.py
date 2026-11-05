@@ -41,6 +41,9 @@ class MovieDatabase(_BaseDB):
                 artwork        TEXT,
                 collection     TEXT,
                 cast           TEXT,
+                writers        TEXT,
+                directors      TEXT,
+                ratings          TEXT,
                 uniqueids      TEXT,
                 anime          INTEGER DEFAULT 0,
                 anidb_id       TEXT,
@@ -61,6 +64,9 @@ class MovieDatabase(_BaseDB):
             "ALTER TABLE movies ADD COLUMN anidb_id TEXT",
             "ALTER TABLE movies ADD COLUMN anilist_id TEXT",
             "ALTER TABLE movies ADD COLUMN mal_id TEXT",
+            "ALTER TABLE movies ADD COLUMN writers TEXT",
+            "ALTER TABLE movies ADD COLUMN directors TEXT",
+            "ALTER TABLE movies ADD COLUMN ratings TEXT",
         ):
             try:
                 cur.execute(col_def)
@@ -132,6 +138,9 @@ class MovieDatabase(_BaseDB):
         artwork=None,
         collection=None,
         cast=None,
+        writers=None,
+        directors=None,
+        ratings=None,
         uniqueids=None,
         anime=None,
         anidb_id=None,
@@ -168,6 +177,9 @@ class MovieDatabase(_BaseDB):
         _add("artwork", artwork)
         _add("collection", collection)
         _add("cast", cast)
+        _add("writers", writers)
+        _add("directors", directors)
+        _add("ratings", ratings)
         _add("uniqueids", uniqueids)
         _add("anime", anime)
         _add("anidb_id", anidb_id)
@@ -243,7 +255,7 @@ class MovieDatabase(_BaseDB):
                    m.poster, m.poster_url, m.backdrop_url, m.plot, m.tagline, m.rating,
                    m.vote_count, m.genres, m.studio, m.country, m.runtime, m.premiered,
                     m.mpaa, m.trailer, m.artwork, m.collection,
-                    m."cast", m.uniqueids, m.anime, m.anidb_id, m.anilist_id, m.mal_id,
+                    m."cast", m.writers, m.directors, m.ratings, m.uniqueids, m.anime, m.anidb_id, m.anilist_id, m.mal_id,
                     (SELECT s.url FROM sources s WHERE s.movie_id = m.id
                      ORDER BY s.rank DESC, s.id ASC LIMIT 1) AS source_url,
                     (SELECT s.quality FROM sources s WHERE s.movie_id = m.id
@@ -299,7 +311,7 @@ class MovieDatabase(_BaseDB):
                    m.poster, m.poster_url, m.backdrop_url, m.plot, m.tagline, m.rating,
                    m.vote_count, m.genres, m.studio, m.country, m.runtime, m.premiered,
                     m.mpaa, m.trailer, m.artwork, m.collection,
-                    m."cast", m.uniqueids, m.anime, m.anidb_id, m.anilist_id, m.mal_id,
+                    m."cast", m.writers, m.directors, m.ratings, m.uniqueids, m.anime, m.anidb_id, m.anilist_id, m.mal_id,
                     (SELECT s.url FROM sources s WHERE s.movie_id = m.id
                      ORDER BY s.rank DESC, s.id ASC LIMIT 1) AS source_url,
                     (SELECT s.quality FROM sources s WHERE s.movie_id = m.id

@@ -20,16 +20,29 @@ except ImportError:  # pragma: no cover - only outside Kodi
 
 from resources.lib.core.telemetry import log_exception
 
+_ADDON_INSTANCE = None
+
 
 def _get_addon():
-    """Lazily initialize and return the xbmcaddon.Addon instance."""
+    """Return a cached ``xbmcaddon.Addon`` instance.
+
+    Constructing ``xbmcaddon.Addon()`` (and thus ``CAddonSettings``) on every
+    call forces Kodi to re-parse the addon's setting definitions, which floods
+    ``kodi.log`` with "trying to load setting definitions from old format..."
+    and adds avoidable overhead. Cache the instance so definitions are loaded
+    only once per process.
+    """
+    global _ADDON_INSTANCE
     if xbmcaddon is None:
         return None
+    if _ADDON_INSTANCE is not None:
+        return _ADDON_INSTANCE
     try:
-        return xbmcaddon.Addon()
+        _ADDON_INSTANCE = xbmcaddon.Addon()
     except Exception as exc:
         log_exception("settings._get_addon", exc, level=xbmc.LOGWARNING)
         return None
+    return _ADDON_INSTANCE
 
 
 def is_debug_enabled(addon=None):
@@ -38,7 +51,7 @@ def is_debug_enabled(addon=None):
         if xbmcaddon is None:
             return False
         try:
-            addon = xbmcaddon.Addon()
+            addon = _get_addon()
         except Exception as exc:  # pragma: no cover - defensive outside Kodi
             log_exception("settings.is_debug_enabled", exc, level=xbmc.LOGWARNING)
             return False
@@ -147,7 +160,7 @@ def _bool_setting(addon, key, default=False):
         if xbmcaddon is None:
             return default
         try:
-            addon = xbmcaddon.Addon()
+            addon = _get_addon()
         except Exception as exc:
             log_exception("settings._bool_setting", exc, level=xbmc.LOGWARNING)
             return default
@@ -163,7 +176,7 @@ def _set_bool_setting(addon, key, value):
         return
     if addon is None:
         try:
-            addon = xbmcaddon.Addon()
+            addon = _get_addon()
         except Exception as exc:
             log_exception("settings._set_bool_setting", exc, level=xbmc.LOGWARNING)
             return
@@ -194,7 +207,7 @@ def get_scrape_notify_frequency(addon=None):
         if xbmcaddon is None:
             return "minimal"
         try:
-            addon = xbmcaddon.Addon()
+            addon = _get_addon()
         except Exception as exc:
             log_exception("settings.get_scrape_notify_frequency", exc, level=xbmc.LOGWARNING)
             return "minimal"
@@ -211,7 +224,7 @@ def get_scrape_notify_batch_size(addon=None):
         if xbmcaddon is None:
             return 10
         try:
-            addon = xbmcaddon.Addon()
+            addon = _get_addon()
         except Exception as exc:
             log_exception("settings.get_scrape_notify_batch_size", exc, level=xbmc.LOGWARNING)
             return 10

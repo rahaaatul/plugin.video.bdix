@@ -272,7 +272,13 @@ class Doctor:
 
 def run_doctor():
     """Entry point when called from Kodi addon (Runscript)."""
-    addon_dir = xbmcaddon.Addon().getAddonInfo("path")
+    try:
+        from resources.lib.core.settings import _get_addon
+
+        _addon = _get_addon()
+        addon_dir = _addon.getAddonInfo("path") if _addon is not None else xbmcaddon.Addon().getAddonInfo("path")
+    except Exception:
+        addon_dir = xbmcaddon.Addon().getAddonInfo("path")
     sys.path.insert(0, addon_dir)
 
     # Mock Kodi modules not needed here — we use real xbmc/xbmcaddon

@@ -11,7 +11,6 @@ This file handles the Kodi-specific Monitor loop and settings integration.
 """
 
 import xbmc
-import xbmcaddon
 import xbmcvfs
 from typing import Any
 
@@ -21,6 +20,7 @@ from resources.lib.core.schedule import (
     parse_interval_setting,
 )
 from resources.lib.core.settings import (
+    _get_addon,
     get_setting,
     is_first_run_index_prompt_shown,
     is_indexing_error_notifications_enabled,
@@ -29,7 +29,7 @@ from resources.lib.core.settings import (
 from resources.lib.core.telemetry import log, log_exception, notify_error, notify_info
 from resources.lib.scrape.service_cycle import run_indexing_cycle
 
-ADDON = xbmcaddon.Addon()
+ADDON = _get_addon()
 ADDON_ID = ADDON.getAddonInfo("id")
 DB_PATH = xbmcvfs.translatePath("special://temp/plugin.video.bdix")
 

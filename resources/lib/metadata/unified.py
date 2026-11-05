@@ -124,7 +124,7 @@ class MetadataClient:
             merged["premiered"] = fallback["premiered"]
 
         # List fields
-        for field in ("genres", "studio", "country", "cast", "networks", "keywords"):
+        for field in ("genres", "studio", "country", "cast", "writers", "networks", "keywords"):
             if not merged.get(field) and fallback.get(field):
                 merged[field] = fallback[field]
 

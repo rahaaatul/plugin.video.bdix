@@ -54,6 +54,73 @@ def is_anime(genres, countries):
     return has_animation and has_japan
 
 
+def _tmdb_rating(details):
+    rating = details.get("rating")
+    if rating is None:
+        return None
+    try:
+        return (float(rating), int(details.get("vote_count") or 0))
+    except (ValueError, TypeError):
+        return None
+
+
+def _fetch_imdb_rating(imdb_id, addon):
+    if not imdb_id or addon is None:
+        return None
+    try:
+        api_key = addon.getSetting("imdb_api_key")
+    except Exception:
+        api_key = ""
+    if not api_key:
+        return None
+    import requests
+    try:
+        r = requests.get("https://www.omdbapi.com/", params={"apikey": api_key, "i": imdb_id}, timeout=15)
+        if r.status_code != 200:
+            return None
+        data = r.json()
+        if data.get("Response") != "True":
+            return None
+        val = data.get("imdbRating") or "0"
+        votes = data.get("imdbVotes") or "0"
+        votes = int(votes.replace(",", "")) if votes.replace(",", "").isdigit() else 0
+        try:
+            rating = float(val)
+        except ValueError:
+            rating = 0.0
+        return (rating, votes)
+    except Exception:
+        return None
+
+
+def _fetch_trakt_rating(tmdb_id, mediatype, addon):
+    if not tmdb_id or addon is None:
+        return None
+    try:
+        client_id = addon.getSetting("trakt_client_id")
+    except Exception:
+        client_id = ""
+    if not client_id:
+        return None
+    import requests
+    try:
+        path = "movie" if mediatype == "movie" else "show"
+        r = requests.get(
+            f"https://api.trakt.tv/{path}s/{tmdb_id}",
+            headers={"Content-Type": "application/json", "trakt-api-version": "2", "trakt-api-key": client_id},
+            timeout=15,
+        )
+        if r.status_code != 200:
+            return None
+        data = r.json()
+        rating = data.get("rating")
+        votes = data.get("votes", 0)
+        if rating is None:
+            return None
+        return (float(rating), int(votes or 0))
+    except Exception:
+        return None
+
 def update_movie_metadata(item, http_client, tmdb_client=None, addon=None):
     """Return metadata dict for a movie item, or None if no title."""
     from urllib.parse import unquote, urlparse
@@ -97,6 +164,8 @@ def update_movie_metadata(item, http_client, tmdb_client=None, addon=None):
     runtime = None
     premiered = None
     cast = None
+    writers = None
+    directors = None
     uniqueids = None
     mpaa = None
     trailer = None
@@ -176,9 +245,35 @@ def update_movie_metadata(item, http_client, tmdb_client=None, addon=None):
         if tmdb_details.get("collection")
         else None
     )
+    _tmdb_rating_tuple = _tmdb_rating(tmdb_details)
+    _imdb_id = (tmdb_details.get("uniqueids") or {}).get("imdb")
+    _imdb_rating = _fetch_imdb_rating(_imdb_id, addon) if _imdb_id else None
+    _trakt_rating = _fetch_trakt_rating(tmdb_details.get("id"), "movie", addon) if tmdb_details.get("id") else None
+    _ratings = {}
+    if _tmdb_rating_tuple:
+        _ratings["themoviedb"] = _tmdb_rating_tuple
+    if _imdb_rating:
+        _ratings["imdb"] = _imdb_rating
+    if _trakt_rating:
+        _ratings["trakt"] = _trakt_rating
+    ratings = (
+        json.dumps({k: list(v) for k, v in _ratings.items()})
+        if _ratings
+        else None
+    )
     cast = (
         json.dumps(tmdb_details.get("cast", []))
         if tmdb_details.get("cast")
+        else None
+    )
+    writers = (
+        ", ".join(tmdb_details.get("writers", []))
+        if tmdb_details.get("writers")
+        else None
+    )
+    directors = (
+        ", ".join(tmdb_details.get("directors", []))
+        if tmdb_details.get("directors")
         else None
     )
     uniqueids = (
@@ -263,6 +358,9 @@ def update_movie_metadata(item, http_client, tmdb_client=None, addon=None):
         "artwork": artwork,
         "collection": collection,
         "cast": cast,
+        "writers": writers,
+        "directors": directors,
+        "ratings": ratings,
         "uniqueids": uniqueids,
         "anidb_id": None,
         "anilist_id": anilist_id,
@@ -372,6 +470,8 @@ def update_show_metadata(item, http_client, meta_client=None, addon=None):
     ep_vote_count = None
     ep_air_date = None
     ep_uniqueids = None
+    ep_cast = None
+    ep_writers = None
 
     if season is not None and episode is not None:
         try:
@@ -390,9 +490,31 @@ def update_show_metadata(item, http_client, meta_client=None, addon=None):
                     if ep_details.get("uniqueids")
                     else None
                 )
+                ep_cast = ep_details.get("cast")
+                ep_crew = ep_details.get("crew", []) or []
+                ep_writer_names = []
+                for m in ep_crew:
+                    name = m.get("name", "")
+                    if not name or name in ep_writer_names:
+                        continue
+                    if m.get("department") == "Writing" and m.get("job") in ("Screenplay", "Writer", "Author", "Teleplay"):
+                        ep_writer_names.append(name)
+                ep_writers = ", ".join(ep_writer_names) if ep_writer_names else None
         except (requests.RequestException, json.JSONDecodeError, KeyError, TypeError) as exc:
             log_exception("updater.update_show_metadata.episode", exc, level=xbmc.LOGWARNING)
 
+    _show_rating = _tmdb_rating(show_details) if show_details else None
+    _show_ratings = {}
+    if _show_rating:
+        _show_ratings["themoviedb"] = _show_rating
+    _show_trakt = _fetch_trakt_rating(tmdb_id, "tvshow", addon) if tmdb_id else None
+    if _show_trakt:
+        _show_ratings["trakt"] = _show_trakt
+    show_ratings = (
+        json.dumps({k: list(v) for k, v in _show_ratings.items()})
+        if _show_ratings
+        else None
+    )
     return {
         "show_title": show_title,
         "show_year": show_year,
@@ -412,4 +534,7 @@ def update_show_metadata(item, http_client, meta_client=None, addon=None):
         "ep_air_date": ep_air_date,
         "ep_poster_url": ep_poster_url,
         "ep_uniqueids": ep_uniqueids,
+        "ep_cast": ep_cast,
+        "ep_writers": ep_writers,
+        "show_ratings": show_ratings,
     }

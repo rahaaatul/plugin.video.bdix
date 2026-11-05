@@ -40,6 +40,8 @@ class ShowDatabase(_BaseDB):
                 artwork        TEXT,
                 collection     TEXT,
                 cast           TEXT,
+                writers        TEXT,
+                ratings          TEXT,
                 uniqueids      TEXT,
                 seasons_count  INTEGER,
                 anime          INTEGER DEFAULT 0,
@@ -59,6 +61,8 @@ class ShowDatabase(_BaseDB):
             "ALTER TABLE tvshows ADD COLUMN anidb_id TEXT",
             "ALTER TABLE tvshows ADD COLUMN anilist_id TEXT",
             "ALTER TABLE tvshows ADD COLUMN mal_id TEXT",
+            "ALTER TABLE tvshows ADD COLUMN writers TEXT",
+            "ALTER TABLE tvshows ADD COLUMN ratings TEXT",
         ):
             try:
                 cur.execute(col_def)
@@ -97,6 +101,7 @@ class ShowDatabase(_BaseDB):
                 quality      TEXT,
                 rank         INTEGER NOT NULL DEFAULT 0,
                 uniqueids    TEXT,
+                cast         TEXT,
                 updated      TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                 FOREIGN KEY (show_id) REFERENCES tvshows(id) ON DELETE CASCADE,
                 UNIQUE (show_id, season, episode)
@@ -106,6 +111,12 @@ class ShowDatabase(_BaseDB):
         cur.execute("CREATE INDEX IF NOT EXISTS idx_tvshows_tmdb_id ON tvshows(tmdb_id)")
         cur.execute("CREATE INDEX IF NOT EXISTS idx_tvshows_tvdb_id ON tvshows(tvdb_id)")
         cur.execute("CREATE INDEX IF NOT EXISTS idx_seasons_show ON seasons(show_id, season)")
+        for col_def in ("ALTER TABLE episodes ADD COLUMN cast TEXT",
+                        "ALTER TABLE episodes ADD COLUMN writers TEXT"):
+            try:
+                cur.execute(col_def)
+            except sqlite3.OperationalError:
+                pass
         cur.execute(
             "CREATE INDEX IF NOT EXISTS idx_episodes_show_season_ep "
             "ON episodes(show_id, season, episode)"
@@ -137,6 +148,8 @@ class ShowDatabase(_BaseDB):
         artwork=None,
         collection=None,
         cast=None,
+        writers=None,
+        ratings=None,
         uniqueids=None,
         seasons_count=None,
         anime=None,
@@ -173,6 +186,8 @@ class ShowDatabase(_BaseDB):
         _add("artwork", artwork)
         _add("collection", collection)
         _add("cast", cast)
+        _add("writers", writers)
+        _add("ratings", ratings)
         _add("uniqueids", uniqueids)
         _add("seasons_count", seasons_count)
         _add("anime", anime)
@@ -249,7 +264,7 @@ class ShowDatabase(_BaseDB):
                    poster, poster_url, backdrop_url, plot, tagline, rating,
                    vote_count, genres, studio, country, premiered,
                    mpaa, trailer, artwork, collection,
-                   "cast", uniqueids, seasons_count, anime, anidb_id, anilist_id, mal_id
+                   "cast", writers, ratings, uniqueids, seasons_count, anime, anidb_id, anilist_id, mal_id
             FROM tvshows WHERE {lookup_column}=?
             """,
             (lookup_value,),
@@ -265,7 +280,7 @@ class ShowDatabase(_BaseDB):
                    poster, poster_url, backdrop_url, plot, tagline, rating,
                    vote_count, genres, studio, country, premiered,
                    mpaa, trailer, artwork, collection,
-                   "cast", uniqueids, seasons_count, anime, anidb_id, anilist_id, mal_id
+                   "cast", writers, ratings, uniqueids, seasons_count, anime, anidb_id, anilist_id, mal_id
             FROM tvshows ORDER BY title
             """
         )
@@ -318,6 +333,8 @@ class ShowDatabase(_BaseDB):
         url=None,
         quality=None,
         uniqueids=None,
+        cast=None,
+        writers=None,
     ):
         from resources.lib.db.base import QUALITY_RANK
 
@@ -328,9 +345,9 @@ class ShowDatabase(_BaseDB):
             INSERT INTO episodes (
                 show_id, season, episode, title, plot, rating,
                 vote_count, air_date, poster_url, backdrop_url, url, quality,
-                rank, uniqueids, updated
+                rank, uniqueids, cast, writers, updated
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
             ON CONFLICT(show_id, season, episode) DO UPDATE SET
                 title        = excluded.title,
                 plot         = excluded.plot,
@@ -343,6 +360,8 @@ class ShowDatabase(_BaseDB):
                 quality      = excluded.quality,
                 rank         = excluded.rank,
                 uniqueids    = excluded.uniqueids,
+                cast         = excluded.cast,
+                writers      = excluded.writers,
                 updated      = CURRENT_TIMESTAMP
             """,
             (
@@ -360,6 +379,8 @@ class ShowDatabase(_BaseDB):
                 quality,
                 rank,
                 uniqueids,
+                cast,
+                writers,
             ),
         )
         self.connection.commit()
@@ -370,7 +391,7 @@ class ShowDatabase(_BaseDB):
         cur.execute(
             """
             SELECT season, episode, title, plot, rating, vote_count,
-                   air_date, poster_url, backdrop_url, url, quality, uniqueids
+                   air_date, poster_url, backdrop_url, url, quality, uniqueids, "cast", writers
             FROM episodes
             WHERE show_id=? AND season=? AND episode=?
             """,
@@ -384,7 +405,7 @@ class ShowDatabase(_BaseDB):
         cur.execute(
             """
             SELECT season, episode, title, plot, rating, vote_count,
-                   air_date, poster_url, backdrop_url, url, quality, uniqueids
+                   air_date, poster_url, backdrop_url, url, quality, uniqueids, "cast", writers
             FROM episodes
             WHERE show_id=? AND season=? ORDER BY episode
             """,

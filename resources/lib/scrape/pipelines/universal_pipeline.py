@@ -188,7 +188,7 @@ def run_universal_pipeline(
                     show_details = show_meta["show_details"]
 
                     show_id = None
-                    if tvdb_id is not None and show_details is not None:
+                    if show_details is not None and (tmdb_id is not None or tvdb_id is not None):
                         if show_title in seen_shows:
                             cached = seen_shows[show_title]
                             show_id = cached.get("show_id")
@@ -222,6 +222,10 @@ def run_universal_pipeline(
                                 cast=json.dumps(show_details.get("cast", []))
                                 if show_details.get("cast")
                                 else None,
+                                writers=", ".join(show_details.get("writers", []))
+                                if show_details.get("writers")
+                                else None,
+                                ratings=show_meta.get("show_ratings"),
                                 uniqueids=json.dumps(show_details.get("uniqueids", {}))
                                 if show_details.get("uniqueids")
                                 else None,
@@ -265,12 +269,32 @@ def run_universal_pipeline(
                     if season_key not in seen_seasons:
                         seen_seasons.add(season_key)
                         stats["seasons_added"] += 1
+                        season_details = None
+                        if tmdb_id is not None:
+                            try:
+                                _client = tmdb_client
+                                if _client is not None and hasattr(_client, "tmdb"):
+                                    _client = _client.tmdb
+                                if _client is None:
+                                    from resources.lib.metadata.tmdb import TMDBClient
+
+                                    _client = TMDBClient(addon=addon)
+                                season_details = _client.get_season_details(tmdb_id, season)
+                            except (ValueError, OSError, Exception) as exc:
+                                log_exception("universal_pipeline.season_details", exc, level=xbmc.LOGWARNING)
+                        season_title = (
+                            season_details.get("name") if season_details else f"Season {season}"
+                        )
+                        season_poster = (
+                            season_details.get("poster_url") if season_details else None
+                        )
+                        season_plot = season_details.get("overview") if season_details else None
                         show_db.upsert_season(
                             show_id=show_id,
                             season=season,
-                            title=f"Season {season}",
-                        poster_url=None,
-                        plot=None,
+                            title=season_title,
+                            poster_url=season_poster,
+                            plot=season_plot,
                     )
                     log(
                         "BDIX: season stored: {} S{} tvdb_id={} tmdb_id={}".format(
@@ -286,6 +310,7 @@ def run_universal_pipeline(
                     ep_air_date = show_meta["ep_air_date"]
                     ep_poster_url = show_meta["ep_poster_url"]
                     ep_uniqueids = show_meta["ep_uniqueids"]
+                    ep_cast = show_meta.get("ep_cast")
 
                     if show_id is not None:
                         show_db.upsert_episode(
@@ -302,6 +327,8 @@ def run_universal_pipeline(
                             url=item.get("url", ""),
                             quality=item.get("quality"),
                             uniqueids=ep_uniqueids,
+                            cast=json.dumps(ep_cast) if ep_cast else None,
+                            writers=show_meta.get("ep_writers"),
                         )
                         log(
                             "BDIX: episode stored: {} S{}E{} tvdb_id={} tmdb_id={}".format(
@@ -365,6 +392,9 @@ def run_universal_pipeline(
                         artwork=meta["artwork"],
                         collection=meta["collection"],
                         cast=meta["cast"],
+                        writers=meta.get("writers"),
+                        directors=meta.get("directors"),
+                        ratings=meta.get("ratings"),
                         uniqueids=meta["uniqueids"],
                         anime=meta["anime"],
                         anidb_id=meta["anidb_id"],

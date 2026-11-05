@@ -34,6 +34,10 @@ def _parse_artwork(item):
                 logos = aw["clearlogo"]
                 if logos and len(logos) > 0:
                     art["clearlogo"] = logos[0]["url"]
+            if aw.get("landscape"):
+                landscapes = aw["landscape"]
+                if landscapes and len(landscapes) > 0:
+                    art["landscape"] = landscapes[0]["url"]
             if aw.get("keyart"):
                 keyarts = aw["keyart"]
                 if keyarts and len(keyarts) > 0:
@@ -46,6 +50,14 @@ def _parse_artwork(item):
                 sfs = aw["set.fanart"]
                 if sfs and len(sfs) > 0:
                     art["set.fanart"] = sfs[0]["url"]
+            if aw.get("set.landscape"):
+                sls = aw["set.landscape"]
+                if sls and len(sls) > 0:
+                    art["set.landscape"] = sls[0]["url"]
+            if aw.get("set.keyart"):
+                sks = aw["set.keyart"]
+                if sks and len(sks) > 0:
+                    art["set.keyart"] = sks[0]["url"]
         except (ValueError, TypeError):
             pass
     return art
@@ -142,6 +154,9 @@ def movie_to_item(movie: dict) -> dict:
         "runtime": movie.get("runtime"),
         "premiered": movie.get("premiered") or "",
         "cast": movie.get("cast") or "",
+        "writers": movie.get("writers") or "",
+        "directors": movie.get("directors") or "",
+        "ratings": movie.get("ratings") or "",
         "uniqueids": movie.get("uniqueids") or "",
         "artwork": movie.get("artwork") or {},
         "mpaa": movie.get("mpaa") or "",
