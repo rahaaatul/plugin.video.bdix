@@ -364,15 +364,10 @@ def _run_background_index(addon_handle, base_url):
             return
 
         if freq == "aggressive" and overlay is not None:
-            percent = 0
-            if videos_found and videos_found > 0:
-                percent = min(100, int(movies_stored * 100 / videos_found))
-            elif servers:
-                percent = min(100, servers_scraped * 100 // len(servers))
-            overlay.update(percent, "BDIX", None)
+            msg = "{} items scraped".format(progress["movies_stored"])
             if title and is_scrape_notify_movies(ADDON):
-                label = "Added {} ({})".format(title, year) if year else "Added {}".format(title)
-                overlay.update(percent, "BDIX", label)
+                msg = "{} ({})".format(title, year) if year else "{}".format(title)
+            overlay.update(0, "BDIX", msg)
 
         if freq == "moderate":
             if title:

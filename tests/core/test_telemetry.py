@@ -34,8 +34,12 @@ def test_log_gates_debug_when_disabled():
     _reset()
     addon = xbmcaddon.Addon()
     addon.getSetting = lambda key: ""
+    # Default LOGINFO appears even without debug
     log("hello", addon=addon)
-    assert len(xbmc.log_calls) == 0
+    assert len(xbmc.log_calls) == 1
+    # LOGDEBUG is gated when debug disabled
+    log("debug message", level=xbmc.LOGDEBUG, addon=addon)
+    assert len(xbmc.log_calls) == 1
 
 
 def test_log_emits_debug_when_enabled():
