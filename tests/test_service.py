@@ -62,16 +62,13 @@ def test_initial_indexing_notifies():
 
         # Verify log emitted
         assert any(
-            "first start, running initial indexing" in str(call[0])
-            for call in xbmc.log_calls
+            "first start, running initial indexing" in str(call[0]) for call in xbmc.log_calls
         ), xbmc.log_calls
         # Verify no error log
         assert not any(call[1] == xbmc.LOGERROR for call in xbmc.log_calls), xbmc.log_calls
         # Verify notification was sent
         assert len(calls) >= 1, calls
-        assert any(
-            "initial indexing complete" in str(a) for a, _k in calls
-        ), calls
+        assert any("initial indexing complete" in str(a) for a, _k in calls), calls
     finally:
         _restore_dialog(orig_dialog)
 

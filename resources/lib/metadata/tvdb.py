@@ -10,7 +10,7 @@ import time
 import xbmc
 
 from resources.lib.core.telemetry import log
-from resources.lib.metadata.base import _BaseClient
+from resources.lib.metadata.base import _RESPONSE_CACHE_SECONDS, _BaseClient
 
 TVDB_BASE_URL = "https://api4.thetvdb.com/v4"
 TVDB_API_KEY = "edae60dc-1b44-4bac-8db7-65c0aaf5258b"
@@ -23,6 +23,7 @@ class TVDBClient(_BaseClient):
     def __init__(self, language="en", search_language="", api_key=None, api_pin=None, addon=None):
         if api_key is None:
             from resources.lib.core.settings import get_tvdb_api_key
+
             api_key = get_tvdb_api_key(addon)
         super().__init__(TVDB_BASE_URL, api_key, language, search_language)
         self._token = None
@@ -70,24 +71,13 @@ class TVDBClient(_BaseClient):
         )
         return headers
 
-    def _get(self, url, params=None, headers=None):
-        ok, body, error = self.http.get(
-            url, params=params, headers=self._get_auth_headers(), timeout=15
+    def _get(self, url, params=None, headers=None, cache_ttl=_RESPONSE_CACHE_SECONDS):
+        return super()._get(
+            url,
+            params=params,
+            headers=self._get_auth_headers(),
+            cache_ttl=cache_ttl,
         )
-        if not ok:
-            log(
-                f"BDIX metadata: TVDB API error fetching {url}: {error}",
-                xbmc.LOGERROR,
-            )
-            return None
-        try:
-            return json.loads(body)
-        except (ValueError, TypeError) as exc:
-            log(
-                f"BDIX metadata: TVDB JSON decode failed for {url}: {exc}",
-                xbmc.LOGERROR,
-            )
-            return None
 
     def _image_urls(self):
         return TVDB_IMAGE_BASE
@@ -183,9 +173,8 @@ class TVDBClient(_BaseClient):
         # Anime detection: Animation/Anime genre + JP/Japan country
         genres_text = ", ".join(genres).lower()
         country_text = ", ".join(country).lower()
-        anime = (
-            ("animation" in genres_text or "anime" in genres_text)
-            and ("jp" in country_text or "japan" in country_text)
+        anime = ("animation" in genres_text or "anime" in genres_text) and (
+            "jp" in country_text or "japan" in country_text
         )
 
         uniqueids = {"tvdb": str(response["id"])}
@@ -310,4 +299,3 @@ class TVDBClient(_BaseClient):
     def get_movie_details(self, tmdb_id):
         """TVDB has no movie details. Returns None so MetadataClient falls back to TMDB."""
         return None
-

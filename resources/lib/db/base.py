@@ -22,7 +22,7 @@ QUALITY_RANK = {
 
 
 class _BaseDB:
-    """Base class for MovieDatabase and ShowDatabase."""
+    """Base class for MediaDatabase and ShowDatabase."""
 
     def __init__(self, path):
         self.path = path

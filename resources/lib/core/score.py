@@ -4,7 +4,6 @@ BDIX core.score — rating scale normalization to Kodi's 1-10 integer scale.
 Source scales: MAL=10, AniList=100, TVDB=10000, TMDB=10, stars5=5.
 """
 
-
 _SCALE_MAX = {"10": 10, "100": 100, "10000": 10000, "5": 5}
 
 

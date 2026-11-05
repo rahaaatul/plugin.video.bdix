@@ -84,10 +84,13 @@ class _MockXbmcGui:
             self.created = []
             self.updated = []
             self.closed = False
+
         def create(self, *a, **k):
             self.created.append((a, k))
+
         def update(self, *a, **k):
             self.updated.append((a, k))
+
         def close(self):
             self.closed = True
 

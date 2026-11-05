@@ -78,6 +78,8 @@ def get_setting(addon, key, default=None):
 
 def get_setting_int(addon, key, default):
     """Read a numeric setting as int."""
+    if addon is None:
+        return default
     try:
         return int(addon.getSetting(key) or default)
     except (TypeError, ValueError):
@@ -235,6 +237,20 @@ def get_scrape_notify_batch_size(addon=None):
         return 10
 
 
+def get_crawl_concurrency(addon=None):
+    """Return number of servers to crawl in parallel (1-4)."""
+    if addon is None:
+        return 2
+    return get_setting_int(addon, "crawl_concurrency", 2)
+
+
+def get_metadata_concurrency(addon=None):
+    """Return number of metadata lookups to run in parallel (1-10)."""
+    if addon is None:
+        return 4
+    return get_setting_int(addon, "metadata_concurrency", 4)
+
+
 def get_notification_cooldown(addon=None):
     """Return the per-key notification cooldown in seconds (default 300)."""
     if addon is None:
@@ -259,4 +275,3 @@ def is_first_run_index_prompt_shown(addon=None):
 
 def mark_index_prompt_shown(addon, shown=True):
     _set_bool_setting(addon, "index_prompt_shown", shown)
-

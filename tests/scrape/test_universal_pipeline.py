@@ -7,15 +7,28 @@ from resources.lib.scrape.pipelines.universal_pipeline import run_universal_pipe
 def _movie_responses():
     return {
         "http://172.16.50.7/DHAKA-FLIX-7/English%20Movies/": (True, t.H5AI_ROOT, None),
-        "http://172.16.50.7/DHAKA-FLIX-7/English%20Movies/(1957)/": (True, t.H5AI_YEAR_FOLDER, None),
-        "http://172.16.50.7/DHAKA-FLIX-7/English%20Movies/(1957)/12%20Angry%20Men%20(1957)%20720p/": (True, t.H5AI_MOVIE_FOLDER_720P, None),
-        "http://172.16.50.7/DHAKA-FLIX-7/English%20Movies/(1957)/Citizen%20Kane%20(1941)%201080p/": (True, t.H5AI_MOVIE_FOLDER_1080P, None),
+        "http://172.16.50.7/DHAKA-FLIX-7/English%20Movies/(1957)/": (
+            True,
+            t.H5AI_YEAR_FOLDER,
+            None,
+        ),
+        "http://172.16.50.7/DHAKA-FLIX-7/English%20Movies/(1957)/12%20Angry%20Men%20(1957)%20720p/": (
+            True,
+            t.H5AI_MOVIE_FOLDER_720P,
+            None,
+        ),
+        "http://172.16.50.7/DHAKA-FLIX-7/English%20Movies/(1957)/Citizen%20Kane%20(1941)%201080p/": (
+            True,
+            t.H5AI_MOVIE_FOLDER_1080P,
+            None,
+        ),
     }
 
 
 def test_universal_pipeline_runs_without_crash(http_client, tmp_path):
     http_client.responses = _movie_responses()
     from resources.lib.db.manager import DatabaseManager
+
     db = DatabaseManager(str(tmp_path / "db"))
     stats = run_universal_pipeline(
         http_client=http_client,

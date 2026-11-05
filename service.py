@@ -59,8 +59,11 @@ def main(monitor: Any | None = None, indexing_cycle_fn: Any | None = None) -> No
         try:
             stats = indexing_cycle_fn(ADDON, DB_PATH)
             if is_startup_notifications_enabled(ADDON):
-                notify_info("BDIX initial indexing complete: {} movies, {} shows".format(
-                    stats.get("movies_stored", 0), stats.get("shows_found", 0)))
+                notify_info(
+                    "BDIX initial indexing complete: {} movies, {} shows".format(
+                        stats.get("movies_stored", 0), stats.get("shows_found", 0)
+                    )
+                )
         except Exception as exc:  # pragma: no cover - defensive
             log_exception("service.main.initial_indexing", exc, level=xbmc.LOGERROR, addon=ADDON)
             if is_indexing_error_notifications_enabled(ADDON):

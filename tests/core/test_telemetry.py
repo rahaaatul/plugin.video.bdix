@@ -176,6 +176,7 @@ def test_notify_throttles_by_key():
     """Same throttle_key within cooldown is suppressed."""
     _reset()
     from resources.lib.core import telemetry
+
     telemetry._notifier._throttle_cache.clear()
 
     calls = []
@@ -200,6 +201,7 @@ def test_notify_throttles_by_key():
 def test_notify_skips_when_throttled():
     """Second call with same key and short cooldown is skipped."""
     from resources.lib.core import telemetry
+
     telemetry._notifier._throttle_cache.clear()
 
     calls = []

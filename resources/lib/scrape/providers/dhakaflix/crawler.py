@@ -163,8 +163,7 @@ class H5aiCrawler(BaseScraperPlugin):
         links = list(_iter_links(html, start_url, self.base_url))
         folders = [link for link in links if link["is_folder"]]
         direct_videos = [
-            link for link in links
-            if not link["is_folder"] and _is_video(link["display_name"])
+            link for link in links if not link["is_folder"] and _is_video(link["display_name"])
         ]
 
         if direct_videos:
@@ -463,9 +462,7 @@ class H5aiCrawler(BaseScraperPlugin):
         # If no seasons found, crawl video files directly from the show folder
         # (e.g. awards: 70th Filmfare Awards (2025)/70th Filmfare Awards...mkv)
         if not seasons:
-            yield from self._crawl_videos_in_show_folder(
-                url, show_info
-            )
+            yield from self._crawl_videos_in_show_folder(url, show_info)
 
     def _crawl_videos_in_show_folder(self, show_url, show_info):
         """Crawl video files directly inside a show folder (no Season subfolders).
@@ -610,5 +607,3 @@ class H5aiCrawler(BaseScraperPlugin):
                 "display_name": link["display_name"],
                 "absolute_url": absolute_url,
             }
-
-

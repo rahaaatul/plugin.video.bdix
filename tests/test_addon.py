@@ -70,7 +70,7 @@ def test_browse_movies_anidb_uniqueid_priority(monkeypatch, tmp_path):
 
     # Build a test DB with an anime movie that has all ID types
     db = DatabaseManager(str(tmp_path / "test_uniqueid.db"))
-    movie_id = db.upsert_movie(
+    movie_id = db.upsert_media(
         tmdb_id=550,
         tvdb_id=999,
         title="Test Anime Movie",
@@ -81,7 +81,7 @@ def test_browse_movies_anidb_uniqueid_priority(monkeypatch, tmp_path):
         mal_id="11111",
     )
     db.add_source(
-        movie_id=movie_id,
+        media_id=movie_id,
         year=2020,
         server="test-server",
         path="/anime/test.mkv",
@@ -102,6 +102,7 @@ def test_browse_movies_anidb_uniqueid_priority(monkeypatch, tmp_path):
         def __getattr__(self, name):
             def noop(*a, **k):
                 pass
+
             return noop
 
     class MockListItem:

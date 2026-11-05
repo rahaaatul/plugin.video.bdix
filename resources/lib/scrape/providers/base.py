@@ -26,9 +26,7 @@ _SHOW_FOLDER_RE = re.compile(
     r"^(.*?)\s*\(TV\s*(?:Mini\s*)?(?:Series|Documentary|Cartoon|Movie|Special|Anime|OVA|ONA)\s*(\d{4})",
     re.IGNORECASE,
 )
-_SHOW_FOLDER_RE_LOOSE = re.compile(
-    r"^(.*?)\s*\((\d{4})\)", re.IGNORECASE
-)
+_SHOW_FOLDER_RE_LOOSE = re.compile(r"^(.*?)\s*\((\d{4})\)", re.IGNORECASE)
 _EPISODE_RE = re.compile(r"[._\s-]S(\d{1,2})E(\d{1,2})(?:[._\s-]|$)", re.IGNORECASE)
 
 

@@ -65,9 +65,7 @@ def is_scrape_due(last_scrape_str, interval_type, interval_value):
     Returns:
         (due: bool, reason: str)
     """
-    interval_type, interval_value = parse_interval_setting(
-        interval_type, interval_value
-    )
+    interval_type, interval_value = parse_interval_setting(interval_type, interval_value)
     interval_seconds = interval_to_seconds(interval_type, interval_value)
 
     # Zero interval = always scrape

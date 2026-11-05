@@ -72,7 +72,9 @@ class MetadataClient:
                         if tvdb_details:
                             details = self._merge_tv_details(details, tvdb_details)
                     except (requests.RequestException, ValueError, OSError) as exc:
-                        log_exception("unified.get_tv_details.tvdb_merge", exc, level=xbmc.LOGWARNING)
+                        log_exception(
+                            "unified.get_tv_details.tvdb_merge", exc, level=xbmc.LOGWARNING
+                        )
                 return details
             log(
                 f"BDIX metadata: TMDB TV details failed for tmdb_id={tmdb_id}, trying TVDB",
@@ -170,13 +172,13 @@ class MetadataClient:
                 # TMDB succeeded; fill any missing fields from TVDB
                 if tvdb_id is not None:
                     try:
-                        tvdb_details = self.tvdb.get_episode_details(
-                            tvdb_id, season, episode
-                        )
+                        tvdb_details = self.tvdb.get_episode_details(tvdb_id, season, episode)
                         if tvdb_details:
                             details = self._merge_episode_details(details, tvdb_details)
                     except (requests.RequestException, ValueError, OSError) as exc:
-                        log_exception("unified.get_episode_details.tvdb_merge", exc, level=xbmc.LOGWARNING)
+                        log_exception(
+                            "unified.get_episode_details.tvdb_merge", exc, level=xbmc.LOGWARNING
+                        )
                 return details
             log(
                 f"BDIX metadata: TMDB episode lookup failed for tmdb_id={tmdb_id} S{season:02d}E{episode:02d}, trying TVDB",

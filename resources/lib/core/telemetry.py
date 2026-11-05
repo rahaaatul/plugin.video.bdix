@@ -112,7 +112,9 @@ def log(msg: str, level: int | None = None, addon: Any | None = None, prefix: st
             pass
 
 
-def log_exception(context: str, exc: BaseException, level: int | None = None, addon: Any | None = None) -> None:
+def log_exception(
+    context: str, exc: BaseException, level: int | None = None, addon: Any | None = None
+) -> None:
     """Log ``context``, the exception, and a full stack trace to kodi.log.
 
     Must be called inside an ``except`` block so that
@@ -341,7 +343,9 @@ class ProgressOverlay:
                 pass
             self._dialog = None
 
-    def update(self, percent: int = 0, heading: str | None = None, message: str | None = None) -> None:
+    def update(
+        self, percent: int = 0, heading: str | None = None, message: str | None = None
+    ) -> None:
         if self._dialog is None:
             return
         try:

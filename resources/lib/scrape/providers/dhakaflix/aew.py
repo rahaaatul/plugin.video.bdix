@@ -1,4 +1,5 @@
 """DhakaFlix WWE/AEW provider (year -> event -> videos)."""
+
 import re
 from urllib.parse import unquote, urlparse
 
@@ -17,7 +18,7 @@ def _parse_date_show(display_name):
     m = _DATE_RE.search(display_name)
     if not m:
         return None
-    title = display_name[:m.start()].strip().rstrip(" -\u2013\u2014")
+    title = display_name[: m.start()].strip().rstrip(" -\u2013\u2014")
     if not title:
         title = display_name
     year = int(m.group(3))
@@ -39,7 +40,11 @@ class DhakaFlixAewPlugin(H5aiCrawler):
             return
 
         folders = [x for x in _iter_links(html, url, self.base_url) if x["is_folder"]]
-        videos = [x for x in _iter_links(html, url, self.base_url) if not x["is_folder"] and _is_video(x["display_name"])]
+        videos = [
+            x
+            for x in _iter_links(html, url, self.base_url)
+            if not x["is_folder"] and _is_video(x["display_name"])
+        ]
 
         last_seg = url.rstrip("/").rsplit("/", 1)[-1]
         last_seg = unquote(last_seg)
@@ -77,4 +82,3 @@ class DhakaFlixAewPlugin(H5aiCrawler):
                 break
             child_url = self._normalise(f["absolute_url"])
             yield from self._crawl(child_url, state, max_shows, max_seasons, visited)
-

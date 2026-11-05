@@ -1,4 +1,5 @@
 """DhakaFlix awards provider (loose year-match show folders, videos directly)."""
+
 import re
 from urllib.parse import unquote, urlparse
 
@@ -32,7 +33,11 @@ class DhakaFlixAwardsPlugin(H5aiCrawler):
             return
 
         folders = [x for x in _iter_links(html, url, self.base_url) if x["is_folder"]]
-        videos = [x for x in _iter_links(html, url, self.base_url) if not x["is_folder"] and _is_video(x["display_name"])]
+        videos = [
+            x
+            for x in _iter_links(html, url, self.base_url)
+            if not x["is_folder"] and _is_video(x["display_name"])
+        ]
 
         last_seg = url.rstrip("/").rsplit("/", 1)[-1]
         last_seg = unquote(last_seg)
@@ -70,4 +75,3 @@ class DhakaFlixAwardsPlugin(H5aiCrawler):
         for f in folders:
             child_url = self._normalise(f["absolute_url"])
             yield from self._crawl(child_url, state, max_shows, max_seasons, visited)
-

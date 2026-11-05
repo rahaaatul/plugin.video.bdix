@@ -76,9 +76,7 @@ _NOISE_TOKENS = {
 }
 
 # Anime markers indicating specials/OVAs (season 0 indicator)
-_ANIME_MARKER_RE = re.compile(
-    r"\b(Special|SP|OVA|OAV|Picture Drama)\b", re.IGNORECASE
-)
+_ANIME_MARKER_RE = re.compile(r"\b(Special|SP|OVA|OAV|Picture Drama)\b", re.IGNORECASE)
 
 # Leading release group in brackets: [Coalgirls], [gg], [SHiN-gx]
 _LEADING_GROUP_RE = re.compile(r"^\[[^\]]+\]\s*")

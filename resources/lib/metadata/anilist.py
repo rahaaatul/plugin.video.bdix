@@ -33,9 +33,7 @@ class MALClient:
         if year:
             params["year"] = str(year)
 
-        ok, body, _error = self.http.get(
-            self.base_url + "/anime", params=params, timeout=15
-        )
+        ok, body, _error = self.http.get(self.base_url + "/anime", params=params, timeout=15)
         if not ok or not body:
             return None
         try:
@@ -64,9 +62,7 @@ class MALClient:
 
     def get_anime_by_id(self, mal_id):
         """Fetch MAL anime details by MAL ID."""
-        ok, body, _error = self.http.get(
-            f"{self.base_url}/anime/{mal_id}", timeout=15
-        )
+        ok, body, _error = self.http.get(f"{self.base_url}/anime/{mal_id}", timeout=15)
         if not ok or not body:
             return None
         try:

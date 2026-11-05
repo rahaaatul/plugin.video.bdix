@@ -23,15 +23,18 @@ def test_similarity():
 
 def test_doctor_instantiates():
     """Doctor can be instantiated with mock http and db."""
+
     class MockDB:
-        def get_all_movie_sources(self):
+        def get_all_media_sources(self):
             return []
+
         def get_all_tv_sources(self):
             return []
 
     class MockHttp:
         def head(self, url, timeout=10):
             return True, 200, None
+
         def get(self, url, timeout=10):
             return True, "", None
 

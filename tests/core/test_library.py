@@ -111,9 +111,9 @@ def test_parse_artwork_from_database_record():
         "poster_url": "http://example.com/poster.jpg",
         "backdrop_url": "http://example.com/fanart.jpg",
         "artwork": '{"clearlogo": [{"url": "http://example.com/logo.png"}], '
-                   '"keyart": [{"url": "http://example.com/keyart.png"}], '
-                   '"set.poster": [{"url": "http://example.com/setposter.png"}], '
-                   '"set.fanart": [{"url": "http://example.com/setfanart.png"}]}',
+        '"keyart": [{"url": "http://example.com/keyart.png"}], '
+        '"set.poster": [{"url": "http://example.com/setposter.png"}], '
+        '"set.fanart": [{"url": "http://example.com/setfanart.png"}]}',
     }
     art = _parse_artwork(item)
     assert art["poster"] == "http://example.com/poster.jpg"

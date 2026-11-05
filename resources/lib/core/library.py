@@ -58,12 +58,26 @@ def _parse_artwork(item):
                 sks = aw["set.keyart"]
                 if sks and len(sks) > 0:
                     art["set.keyart"] = sks[0]["url"]
+            if aw.get("clearart"):
+                cas = aw["clearart"]
+                if cas and len(cas) > 0:
+                    art["clearart"] = cas[0]["url"]
+            if aw.get("discart"):
+                das = aw["discart"]
+                if das and len(das) > 0:
+                    art["discart"] = das[0]["url"]
+            if aw.get("banner"):
+                bas = aw["banner"]
+                if bas and len(bas) > 0:
+                    art["banner"] = bas[0]["url"]
         except (ValueError, TypeError):
             pass
     return art
 
 
-def select_source(sources: list[dict], mode: str | None = None) -> tuple[str | None, dict | list[dict] | None]:
+def select_source(
+    sources: list[dict], mode: str | None = None
+) -> tuple[str | None, dict | list[dict] | None]:
     if xbmc is not None:
         log(
             f"BDIX LIB: select_source mode={mode} sources={len(sources)}",
@@ -101,14 +115,12 @@ def select_source(sources: list[dict], mode: str | None = None) -> tuple[str | N
 
 def movie_to_item(movie: dict) -> dict:
     if xbmc is not None:
-        log(
-            "BDIX LIB: movie_to_item title={}".format(movie.get("title", "?")), xbmc.LOGDEBUG
-        )
+        log("BDIX LIB: movie_to_item title={}".format(movie.get("title", "?")), xbmc.LOGDEBUG)
     """
     Convert a database movie dict into a flat dict of ListItem properties.
 
     Args:
-        movie: dict from MovieDatabase.get_movie() — includes 'sources' list
+        movie: dict from MediaDatabase.get_media() — includes 'sources' list
 
     Returns:
         dict with keys: tmdb_id, title, year, poster, plot, is_playable,
@@ -156,6 +168,7 @@ def movie_to_item(movie: dict) -> dict:
         "cast": movie.get("cast") or "",
         "writers": movie.get("writers") or "",
         "directors": movie.get("directors") or "",
+        "tags": movie.get("tags") or "",
         "ratings": movie.get("ratings") or "",
         "uniqueids": movie.get("uniqueids") or "",
         "artwork": movie.get("artwork") or {},

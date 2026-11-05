@@ -25,8 +25,14 @@ def run_indexing_cycle(addon, db_path):
 
     http_client = HttpClient()
     db = DatabaseManager(db_path)
-    stats = {"servers_scraped": 0, "movies_stored": 0, "shows_found": 0,
-             "episodes_stored": 0, "sources_added": 0, "errors": []}
+    stats = {
+        "servers_scraped": 0,
+        "movies_stored": 0,
+        "shows_found": 0,
+        "episodes_stored": 0,
+        "sources_added": 0,
+        "errors": [],
+    }
     try:
         result = run_universal_pipeline(
             http_client=http_client,
@@ -37,12 +43,10 @@ def run_indexing_cycle(addon, db_path):
         if isinstance(result, dict):
             stats.update(result)
         log(
-            "BDIX service: indexed {} servers".format(
-                stats.get("servers_scraped", 0)
-            ),
+            "BDIX service: indexed {} servers".format(stats.get("servers_scraped", 0)),
             xbmc.LOGDEBUG,
         )
-        for err in (stats.get("errors") or []):
+        for err in stats.get("errors") or []:
             log(f"BDIX service: {err}", xbmc.LOGERROR)
     except (requests.RequestException, sqlite3.Error, OSError) as exc:
         stats.setdefault("errors", []).append(str(exc))

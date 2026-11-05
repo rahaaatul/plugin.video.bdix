@@ -29,28 +29,38 @@ class TMDBClient(_BaseClient):
     def __init__(self, language="en", search_language="", api_key=None, addon=None):
         if api_key is None:
             from resources.lib.core.settings import get_tmdb_api_key
+
             api_key = get_tmdb_api_key(addon)
         super().__init__(TMDB_BASE_URL, api_key, language, search_language)
-        
+
         self.addon = addon
+        self.cert_country = "US"
+        self.cert_prefix = ""
+        if addon is not None:
+            try:
+                cc = addon.getSetting("tmdb_cert_country") or "US"
+                if cc:
+                    self.cert_country = cc.upper()
+                cp = addon.getSetting("tmdb_cert_prefix") or ""
+                if cp:
+                    self.cert_prefix = cp
+            except Exception:
+                pass
         self._image_base = None
         self._config_fetched_at = 0.0
 
     def _image_urls(self):
         """Fetch and cache image base URLs from TMDB configuration (30-day expiry)."""
         now = time.time()
-        if (
-            self._image_base is None
-            or now - self._config_fetched_at > _CONFIG_CACHE_SECONDS
-        ):
+        if self._image_base is None or now - self._config_fetched_at > _CONFIG_CACHE_SECONDS:
             try:
                 config = self._get(
-                    TMDB_BASE_URL + "/configuration", params={"api_key": self.api_key}
+                    TMDB_BASE_URL + "/configuration",
+                    params={"api_key": self.api_key},
+                    cache_ttl=_CONFIG_CACHE_SECONDS,
                 )
                 if config and config.get("images"):
-                    self._image_base = config["images"].get(
-                        "secure_base_url", TMDB_IMAGE_BASE
-                    )
+                    self._image_base = config["images"].get("secure_base_url", TMDB_IMAGE_BASE)
                 else:
                     self._image_base = TMDB_IMAGE_BASE
             except (requests.RequestException, ValueError, OSError) as exc:
@@ -134,12 +144,22 @@ class TMDBClient(_BaseClient):
             name = member.get("name", "")
             if not name:
                 continue
-            if member.get("department") == "Writing" and member.get("job") in ("Screenplay", "Writer", "Author"):
+            if member.get("department") == "Writing" and member.get("job") in (
+                "Screenplay",
+                "Writer",
+                "Author",
+            ):
                 if name not in writers:
                     writers.append(name)
             if member.get("department") == "Directing" and member.get("job") == "Director":
                 if name not in directors:
                     directors.append(name)
+
+        tags = [
+            k.get("name", "")
+            for k in (response.get("keywords", {}) or {}).get("keywords", [])
+            if k.get("name")
+        ]
 
         cast = []
         for actor in _credits.get("cast", []):
@@ -184,9 +204,7 @@ class TMDBClient(_BaseClient):
         trailer = None
         trailers = response.get("trailers", {}).get("youtube", [])
         if trailers:
-            trailer = (
-                "plugin://plugin.video.youtube/play/?video_id=" + trailers[0]["source"]
-            )
+            trailer = "plugin://plugin.video.youtube/play/?video_id=" + trailers[0]["source"]
 
         # Collection
         collection = None
@@ -223,9 +241,7 @@ class TMDBClient(_BaseClient):
             "backdrop_path": response.get("backdrop_path", "") or "",
             "poster_url": self.poster_url(response.get("poster_path")),
             "backdrop_url": self.backdrop_url(response.get("backdrop_path")),
-            "runtime": int(response.get("runtime") or 0) * 60
-            if response.get("runtime")
-            else None,
+            "runtime": int(response.get("runtime") or 0) * 60 if response.get("runtime") else None,
             "premiered": release_date,
             "mpaa": mpaa,
             "trailer": trailer,
@@ -233,6 +249,7 @@ class TMDBClient(_BaseClient):
             "cast": cast,
             "writers": writers,
             "directors": directors,
+            "tags": tags,
             "uniqueids": uniqueids,
             "artwork": self._merge_fanarttv(
                 self._parse_artwork(response.get("images", {}), collection),
@@ -335,11 +352,7 @@ class TMDBClient(_BaseClient):
             "name": r.get("name"),
             "original_name": r.get("original_name"),
             "first_air_date": r.get("first_air_date"),
-            "year": (
-                int(r["first_air_date"][:4])
-                if r.get("first_air_date")
-                else year
-            ),
+            "year": (int(r["first_air_date"][:4]) if r.get("first_air_date") else year),
             "overview": r.get("overview", "") or "",
             "poster_path": r.get("poster_path"),
             "backdrop_path": r.get("backdrop_path"),
@@ -405,16 +418,23 @@ class TMDBClient(_BaseClient):
             return result
 
         artwork = {}
-        posters = _build(images.get("posters", []), [lang]) or _build(images.get("posters", []), ["en"]) or _build(images.get("posters", []), [])
+        posters = (
+            _build(images.get("posters", []), [lang])
+            or _build(images.get("posters", []), ["en"])
+            or _build(images.get("posters", []), [])
+        )
         artwork["poster"] = posters
-        backdrops = _build(images.get("backdrops", []), [lang]) or _build(images.get("backdrops", []), ["en"]) or _build(images.get("backdrops", []), [])
+        backdrops = (
+            _build(images.get("backdrops", []), [lang])
+            or _build(images.get("backdrops", []), ["en"])
+            or _build(images.get("backdrops", []), [])
+        )
         artwork["fanart"] = backdrops
         artwork["landscape"] = backdrops
         logos = _build(images.get("logos", []), [lang]) or _build(images.get("logos", []), [])
         artwork["clearlogo"] = logos
         keyart = _build(images.get("posters", []), [lang]) or _build(images.get("posters", []), [])
         artwork["keyart"] = keyart
-
 
         # MPAA / content rating from content_ratings
         mpaa = ""
@@ -431,6 +451,8 @@ class TMDBClient(_BaseClient):
                     break
             if mpaa:
                 break
+        if mpaa and self.cert_prefix:
+            mpaa = self.cert_prefix + mpaa
 
         # Trailer from YouTube
         tv_trailer = ""
@@ -454,7 +476,12 @@ class TMDBClient(_BaseClient):
             name = member.get("name", "")
             if not name:
                 continue
-            if member.get("department") == "Writing" and member.get("job") in ("Screenplay", "Writer", "Author", "Teleplay"):
+            if member.get("department") == "Writing" and member.get("job") in (
+                "Screenplay",
+                "Writer",
+                "Author",
+                "Teleplay",
+            ):
                 if name not in tv_writers:
                     tv_writers.append(name)
 
@@ -468,21 +495,13 @@ class TMDBClient(_BaseClient):
             if roles:
                 role = roles[0].get("character", "") or ""
             else:
-                role = (
-                    actor.get("character", "")
-                    or actor.get("role", "")
-                    or ""
-                )
+                role = actor.get("character", "") or actor.get("role", "") or ""
             profile_path = actor.get("profile_path")
             cast.append(
                 {
                     "name": actor.get("name", "") or "",
                     "role": role,
-                    "thumbnail": (
-                        TMDB_IMAGE_BASE + "w185" + profile_path
-                        if profile_path
-                        else ""
-                    ),
+                    "thumbnail": (TMDB_IMAGE_BASE + "w185" + profile_path if profile_path else ""),
                     "order": actor.get("order", 0),
                 }
             )
@@ -523,7 +542,9 @@ class TMDBClient(_BaseClient):
             "trailer": tv_trailer,
             "artwork": self._merge_fanarttv(
                 artwork,
-                self.get_fanarttv_artwork(tmdb_id=response["id"], tvdb_id=response.get("tvdb_id"), mediatype="tv"),
+                self.get_fanarttv_artwork(
+                    tmdb_id=response["id"], tvdb_id=response.get("tvdb_id"), mediatype="tv"
+                ),
                 mediatype="tv",
             ),
             "collection": None,
@@ -539,7 +560,9 @@ class TMDBClient(_BaseClient):
             "in_production": response.get("in_production"),
             "languages": response.get("spoken_languages", []),
             "networks": [n.get("name", "") for n in response.get("networks", [])],
-            "keywords": [k.get("name", "") for k in (response.get("keywords", {}) or {}).get("results", [])],
+            "keywords": [
+                k.get("name", "") for k in (response.get("keywords", {}) or {}).get("results", [])
+            ],
         }
 
     def get_episode_details(self, tmdb_id, season, episode):
@@ -564,11 +587,7 @@ class TMDBClient(_BaseClient):
                 {
                     "name": actor.get("name", "") or "",
                     "role": actor.get("character", "") or "",
-                    "thumbnail": (
-                        TMDB_IMAGE_BASE + "w185" + profile_path
-                        if profile_path
-                        else ""
-                    ),
+                    "thumbnail": (TMDB_IMAGE_BASE + "w185" + profile_path if profile_path else ""),
                     "order": actor.get("order", 0),
                 }
             )
@@ -583,11 +602,7 @@ class TMDBClient(_BaseClient):
             "vote_average": response.get("vote_average"),
             "vote_count": response.get("vote_count"),
             "still_path": still_path,
-            "still_url": (
-                TMDB_IMAGE_BASE + TMDB_POSTER_SIZE + still_path
-                if still_path
-                else ""
-            ),
+            "still_url": (TMDB_IMAGE_BASE + TMDB_POSTER_SIZE + still_path if still_path else ""),
             "episode_type": response.get("episode_type"),
             "production_code": response.get("production_code"),
             "show_id": response.get("show_id"),
@@ -613,11 +628,7 @@ class TMDBClient(_BaseClient):
             "overview": response.get("overview", "") or "",
             "air_date": response.get("air_date"),
             "poster_path": poster_path,
-            "poster_url": (
-                TMDB_IMAGE_BASE + TMDB_POSTER_SIZE + poster_path
-                if poster_path
-                else ""
-            ),
+            "poster_url": (TMDB_IMAGE_BASE + TMDB_POSTER_SIZE + poster_path if poster_path else ""),
             "episode_count": response.get("episode_count"),
         }
 
@@ -629,20 +640,26 @@ class TMDBClient(_BaseClient):
             posters = fanart.get("tvposter") or []
             backgrounds = fanart.get("tvbackground") or []
             logos = fanart.get("tvlogo") or []
-            cleararts = fanart.get("clearart") or []
+            cleararts = fanart.get("tvclearart") or fanart.get("clearart") or []
+            discarts = fanart.get("tvdiscart") or fanart.get("discart") or []
+            banners = fanart.get("tvbanner") or fanart.get("banner") or []
             keyarts = fanart.get("tvclearart") or fanart.get("keyart") or []
         else:
             posters = fanart.get("movieposter") or []
             backgrounds = fanart.get("moviebackground") or []
             logos = fanart.get("movielogo") or []
             cleararts = fanart.get("movieclearart") or []
-            keyarts = fanart.get("movieclearart") or []
+            discarts = fanart.get("moviediscart") or []
+            banners = fanart.get("moviebanner") or []
+            keyarts = fanart.get("moviekeyart") or fanart.get("movieclearart") or []
 
         def _to_list(items):
             out = []
             for it in items or []:
                 if isinstance(it, dict) and it.get("url"):
-                    out.append({"url": it["url"], "preview": it.get("url"), "lang": it.get("lang", "")})
+                    out.append(
+                        {"url": it["url"], "preview": it.get("url"), "lang": it.get("lang", "")}
+                    )
             return out
 
         if posters:
@@ -653,12 +670,15 @@ class TMDBClient(_BaseClient):
         if logos:
             artwork["clearlogo"] = _to_list(logos) + artwork.get("clearlogo", [])
         if cleararts:
+            artwork["clearart"] = _to_list(cleararts) + artwork.get("clearart", [])
             artwork["keyart"] = _to_list(cleararts) + artwork.get("keyart", [])
+        if discarts:
+            artwork["discart"] = _to_list(discarts) + artwork.get("discart", [])
+        if banners:
+            artwork["banner"] = _to_list(banners) + artwork.get("banner", [])
         if keyarts:
             artwork["keyart"] = _to_list(keyarts) + artwork.get("keyart", [])
         return artwork
-
-
 
     def get_moviecollection(self, collection_id):
         """Fetch full collection details including images."""
@@ -692,8 +712,8 @@ class TMDBClient(_BaseClient):
             if not ok:
                 return {}
             import json as _json
+
             data = _json.loads(body)
             return data if isinstance(data, dict) else {}
         except (ValueError, TypeError, OSError, requests.RequestException):
             return {}
-

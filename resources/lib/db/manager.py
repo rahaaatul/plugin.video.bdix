@@ -16,7 +16,7 @@ import xbmcvfs
 from pathlib import Path
 
 from resources.lib.core.telemetry import log
-from resources.lib.db.movies import MovieDatabase
+from resources.lib.db.media import MediaDatabase
 from resources.lib.db.shows import ShowDatabase
 
 
@@ -45,7 +45,7 @@ class DatabaseManager:
         self.base_dir = base_dir
         self.movies_dir = str(Path(base_dir) / "movies")
         self.shows_dir = str(Path(base_dir) / "shows")
-        self._movie_dbs = {}  # year -> MovieDatabase
+        self._movie_dbs = {}  # year -> MediaDatabase
         self._show_dbs = {}  # year -> ShowDatabase
         self._lock = threading.Lock()
 
@@ -102,14 +102,14 @@ class DatabaseManager:
         return movie_years, show_years
 
     def get_movie_db(self, year):
-        """Get (creating if needed) the MovieDatabase for a given year.
+        """Get (creating if needed) the MediaDatabase for a given year.
 
         Thread-safe: callers on multiple threads (e.g. background indexing
         and the UI browse) may request the same year DB concurrently.
         """
         with self._lock:
             if year not in self._movie_dbs:
-                self._movie_dbs[year] = MovieDatabase(self._movie_db_path(year))
+                self._movie_dbs[year] = MediaDatabase(self._movie_db_path(year))
             return self._movie_dbs[year]
 
     def get_show_db(self, year):
@@ -146,7 +146,7 @@ class DatabaseManager:
 
     # --- Movie operations across all years ---
 
-    def list_movies(self, title=None, year=None, limit=None):
+    def list_media(self, title=None, year=None, limit=None, type=None):
         """Return movies from all year databases, optionally filtered.
 
         ``title`` is matched with a SQL ``LIKE`` (case-insensitive on
@@ -162,29 +162,29 @@ class DatabaseManager:
         for y in sorted(movie_years):
             try:
                 db = self.get_movie_db(y)
-                results.extend(db.list_movies(title=title, year=year, limit=limit))
+                results.extend(db.list_media(type=type, title=title, year=year, limit=limit))
             except sqlite3.Error as exc:
                 log(
-                    f"BDIX DBManager: list_movies failed for year {y}: {exc}",
+                    f"BDIX DBManager: list_media failed for year {y}: {exc}",
                     xbmc.LOGWARNING,
                 )
         if limit is not None:
             results = results[:limit]
         return results
 
-    def get_movie(self, tmdb_id=None, tvdb_id=None, id=None):
+    def get_media(self, tmdb_id=None, tvdb_id=None, id=None, type=None):
         """Find a movie by tmdb_id, then tvdb_id, then id across all year databases."""
         self._ensure_dirs()
         movie_years, _ = self._scan_existing_dbs()
         for year in sorted(movie_years):
             try:
                 db = self.get_movie_db(year)
-                result = db.get_movie(tmdb_id=tmdb_id, tvdb_id=tvdb_id, id=id)
+                result = db.get_media(tmdb_id=tmdb_id, tvdb_id=tvdb_id, id=id, type=type)
                 if result is not None:
                     return result
             except sqlite3.Error as exc:
                 log(
-                    f"BDIX DBManager: get_movie failed for year {year}: {exc}",
+                    f"BDIX DBManager: get_media failed for year {year}: {exc}",
                     xbmc.LOGWARNING,
                 )
         return None
@@ -201,54 +201,48 @@ class DatabaseManager:
         self._ensure_dirs()
         with self._lock:
             db = self.get_movie_db(0)
-            return db.upsert_scanned_folder(
-                folder_path, folder_type, file_count, server
-            )
+            return db.upsert_scanned_folder(folder_path, folder_type, file_count, server)
 
-    def upsert_movie(self, tmdb_id=None, tvdb_id=None, year=None, **kwargs):
+    def upsert_media(self, tmdb_id=None, tvdb_id=None, year=None, **kwargs):
         """Upsert a movie into the database for its year."""
         self._ensure_dirs()
         db = self.get_movie_db(year)
-        return db.upsert_movie(
-            tmdb_id=tmdb_id, tvdb_id=tvdb_id, year=year, **kwargs
-        )
+        return db.upsert_media(tmdb_id=tmdb_id, tvdb_id=tvdb_id, type="movie", year=year, **kwargs)
 
-    def add_source(self, movie_id, year, server, path, url, quality=None):
+    def add_source(self, media_id, year, server, path, url, quality=None):
         """Add a source to the movie database for its year."""
         self._ensure_dirs()
         db = self.get_movie_db(year)
-        return db.add_source(
-            movie_id=movie_id, server=server, path=path, url=url, quality=quality
-        )
+        return db.add_source(media_id=media_id, server=server, path=path, url=url, quality=quality)
 
-    def get_all_movie_sources(self):
-        """Return all movie sources from all year databases."""
+    def get_all_media_sources(self):
+        """Return all media sources from all year databases."""
         self._ensure_dirs()
         results = []
         movie_years, _ = self._scan_existing_dbs()
         for year in sorted(movie_years):
             try:
                 db = self.get_movie_db(year)
-                results.extend(db.get_all_movie_sources())
+                results.extend(db.get_all_media_sources())
             except sqlite3.Error as exc:
                 log(
-                    f"BDIX DBManager: get_all_movie_sources failed for year {year}: {exc}",
+                    f"BDIX DBManager: get_all_media_sources failed for year {year}: {exc}",
                     xbmc.LOGWARNING,
                 )
         return results
 
-    def get_sources_for_movie(self, movie_id):
-        """Return all sources (server, path, url, quality) for a movie across years."""
+    def get_sources_for_media(self, media_id):
+        """Return all sources (server, path, url, quality) for media across years."""
         self._ensure_dirs()
         results = []
         movie_years, _ = self._scan_existing_dbs()
         for year in sorted(movie_years):
             try:
                 db = self.get_movie_db(year)
-                results.extend(db.get_sources_for_movie(movie_id))
+                results.extend(db.get_sources_for_media(media_id))
             except sqlite3.Error as exc:
                 log(
-                    f"BDIX DBManager: get_sources_for_movie failed for year {year}: {exc}",
+                    f"BDIX DBManager: get_sources_for_media failed for year {year}: {exc}",
                     xbmc.LOGWARNING,
                 )
         return results
@@ -324,9 +318,7 @@ class DatabaseManager:
         """Upsert a TV show into the database for its year."""
         self._ensure_dirs()
         db = self.get_show_db(year)
-        return db.upsert_tvshow(
-            tmdb_id=tmdb_id, tvdb_id=tvdb_id, year=year, **kwargs
-        )
+        return db.upsert_tvshow(tmdb_id=tmdb_id, tvdb_id=tvdb_id, year=year, **kwargs)
 
     def list_seasons(self, show_id):
         """Return all seasons for a show across all year databases."""
@@ -428,6 +420,6 @@ class DatabaseManager:
 
     def update_source_url(self, old_url, new_url):
         """Update a source URL in both movies and TV databases."""
-        return self.update_movie_source_url(
+        return self.update_movie_source_url(old_url, new_url) + self.update_tv_source_url(
             old_url, new_url
-        ) + self.update_tv_source_url(old_url, new_url)
+        )

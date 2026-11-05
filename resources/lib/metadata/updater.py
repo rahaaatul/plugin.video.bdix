@@ -6,6 +6,7 @@ except ImportError:  # pragma: no cover - Kodi provides script.module.requests
     requests = None
 
 import json
+import os
 from concurrent.futures import ThreadPoolExecutor
 
 try:
@@ -15,7 +16,7 @@ except ImportError:  # pragma: no cover - only outside Kodi
 
 from resources.lib.core.extract import _extract_path_year
 from resources.lib.core.matcher import match_filename
-from resources.lib.core.telemetry import log_exception
+from resources.lib.core.telemetry import log, log_exception
 from resources.lib.metadata.anilist import AniListClient, MALClient
 from resources.lib.metadata.tmdb import TMDBClient
 from resources.lib.metadata.tvdb import TVDBClient
@@ -74,8 +75,11 @@ def _fetch_imdb_rating(imdb_id, addon):
     if not api_key:
         return None
     import requests
+
     try:
-        r = requests.get("https://www.omdbapi.com/", params={"apikey": api_key, "i": imdb_id}, timeout=15)
+        r = requests.get(
+            "https://www.omdbapi.com/", params={"apikey": api_key, "i": imdb_id}, timeout=15
+        )
         if r.status_code != 200:
             return None
         data = r.json()
@@ -103,11 +107,16 @@ def _fetch_trakt_rating(tmdb_id, mediatype, addon):
     if not client_id:
         return None
     import requests
+
     try:
         path = "movie" if mediatype == "movie" else "show"
         r = requests.get(
             f"https://api.trakt.tv/{path}s/{tmdb_id}",
-            headers={"Content-Type": "application/json", "trakt-api-version": "2", "trakt-api-key": client_id},
+            headers={
+                "Content-Type": "application/json",
+                "trakt-api-version": "2",
+                "trakt-api-key": client_id,
+            },
             timeout=15,
         )
         if r.status_code != 200:
@@ -120,6 +129,7 @@ def _fetch_trakt_rating(tmdb_id, mediatype, addon):
         return (float(rating), int(votes or 0))
     except Exception:
         return None
+
 
 def update_movie_metadata(item, http_client, tmdb_client=None, addon=None):
     """Return metadata dict for a movie item, or None if no title."""
@@ -195,8 +205,17 @@ def update_movie_metadata(item, http_client, tmdb_client=None, addon=None):
             tvdb = TVDBClient(addon=addon)
             search = tvdb.search_movie(title, year=year)
             if search:
-                tvdb_id = int(search["tvdb_id"])
                 tvdb_search = search
+                # TVDB v4 search results carry the id as "id" (or "tvdb_id" on some
+                # responses); normalise both so we actually persist the tvdb id.
+                raw_id = search.get("tvdb_id")
+                if raw_id is None:
+                    raw_id = search.get("id")
+                if raw_id is not None:
+                    try:
+                        tvdb_id = int(str(raw_id).replace("series-", ""))
+                    except (ValueError, TypeError):
+                        tvdb_id = None
         except (requests.RequestException, json.JSONDecodeError, KeyError, TypeError) as exc:
             log_exception("updater._fetch_tvdb", exc, level=xbmc.LOGWARNING)
 
@@ -207,6 +226,80 @@ def update_movie_metadata(item, http_client, tmdb_client=None, addon=None):
         tmdb_future.result()
         tvdb_future.result()
 
+    # Fallback: when neither TMDB nor TVDB matched the filename-derived title,
+    # retry once using the parent folder name, which is often cleaner
+    # (e.g. folder "Cursa (2025) ..." vs weird file "The Race a.k.a Cursa ...").
+    if tmdb_id is None and tvdb_id is None:
+        folder_name = os.path.basename(os.path.dirname(item.get("path", "")))
+        if folder_name:
+            folder_title, folder_year, _folder_conf = match_filename(folder_name, path_year=year)
+            if folder_title:
+                log(
+                    "BDIX metadata: filename match failed for {}, retrying with "
+                    "folder title {} (year {})".format(
+                        item.get("path"), folder_title, folder_year or year
+                    ),
+                    xbmc.LOGDEBUG,
+                )
+                _f_tmdb_id = None
+                _f_tvdb_id = None
+                _f_tmdb_details = {}
+                _f_tvdb_search = {}
+
+                def _fetch_tmdb_folder():
+                    nonlocal _f_tmdb_id, _f_tmdb_details
+                    try:
+                        tmdb = tmdb_client if tmdb_client is not None else TMDBClient(addon=addon)
+                        search = tmdb.search_movie(folder_title, year=folder_year or year)
+                        if search:
+                            _f_tmdb_id = int(search["id"])
+                            details = tmdb.get_movie_details(_f_tmdb_id)
+                            if details:
+                                _f_tmdb_details = details
+                    except (
+                        requests.RequestException,
+                        json.JSONDecodeError,
+                        KeyError,
+                        TypeError,
+                    ) as exc:
+                        log_exception("updater._fetch_tmdb_folder", exc, level=xbmc.LOGWARNING)
+
+                def _fetch_tvdb_folder():
+                    nonlocal _f_tvdb_id, _f_tvdb_search
+                    try:
+                        tvdb = TVDBClient(addon=addon)
+                        search = tvdb.search_movie(folder_title, year=folder_year or year)
+                        if search:
+                            _f_tvdb_search = search
+                            raw_id = search.get("tvdb_id")
+                            if raw_id is None:
+                                raw_id = search.get("id")
+                            if raw_id is not None:
+                                try:
+                                    _f_tvdb_id = int(str(raw_id).replace("series-", ""))
+                                except (ValueError, TypeError):
+                                    _f_tvdb_id = None
+                    except (
+                        requests.RequestException,
+                        json.JSONDecodeError,
+                        KeyError,
+                        TypeError,
+                    ) as exc:
+                        log_exception("updater._fetch_tvdb_folder", exc, level=xbmc.LOGWARNING)
+
+                with ThreadPoolExecutor(max_workers=2) as executor:
+                    tf = executor.submit(_fetch_tmdb_folder)
+                    vf = executor.submit(_fetch_tvdb_folder)
+                    tf.result()
+                    vf.result()
+
+                if _f_tmdb_id is not None:
+                    tmdb_id = _f_tmdb_id
+                    tmdb_details = _f_tmdb_details
+                if _f_tvdb_id is not None:
+                    tvdb_id = _f_tvdb_id
+                    tvdb_search = _f_tvdb_search
+
     # TMDB is primary; TVDB fills in any field TMDB did not provide
     poster_url = tmdb_details.get("poster_url") or ""
     backdrop_url = tmdb_details.get("backdrop_url") or ""
@@ -216,39 +309,25 @@ def update_movie_metadata(item, http_client, tmdb_client=None, addon=None):
     vote_count = tmdb_details.get("vote_count")
     tmdb_genres = tmdb_details.get("genres", [])
     tmdb_country = tmdb_details.get("country", [])
-    genres = (
-        ", ".join(tmdb_genres)
-        if tmdb_genres
-        else None
-    )
-    studio = (
-        ", ".join(tmdb_details.get("studio", []))
-        if tmdb_details.get("studio")
-        else None
-    )
-    country = (
-        ", ".join(tmdb_country)
-        if tmdb_country
-        else None
-    )
+    genres = ", ".join(tmdb_genres) if tmdb_genres else None
+    studio = ", ".join(tmdb_details.get("studio", [])) if tmdb_details.get("studio") else None
+    country = ", ".join(tmdb_country) if tmdb_country else None
     runtime = tmdb_details.get("runtime")
     premiered = tmdb_details.get("premiered")
     mpaa = tmdb_details.get("mpaa") or ""
     trailer = tmdb_details.get("trailer") or ""
-    artwork = (
-        json.dumps(tmdb_details.get("artwork", {}))
-        if tmdb_details.get("artwork")
-        else None
-    )
+    artwork = json.dumps(tmdb_details.get("artwork", {})) if tmdb_details.get("artwork") else None
     collection = (
-        json.dumps(tmdb_details.get("collection", {}))
-        if tmdb_details.get("collection")
-        else None
+        json.dumps(tmdb_details.get("collection", {})) if tmdb_details.get("collection") else None
     )
     _tmdb_rating_tuple = _tmdb_rating(tmdb_details)
     _imdb_id = (tmdb_details.get("uniqueids") or {}).get("imdb")
     _imdb_rating = _fetch_imdb_rating(_imdb_id, addon) if _imdb_id else None
-    _trakt_rating = _fetch_trakt_rating(tmdb_details.get("id"), "movie", addon) if tmdb_details.get("id") else None
+    _trakt_rating = (
+        _fetch_trakt_rating(tmdb_details.get("id"), "movie", addon)
+        if tmdb_details.get("id")
+        else None
+    )
     _ratings = {}
     if _tmdb_rating_tuple:
         _ratings["themoviedb"] = _tmdb_rating_tuple
@@ -256,30 +335,15 @@ def update_movie_metadata(item, http_client, tmdb_client=None, addon=None):
         _ratings["imdb"] = _imdb_rating
     if _trakt_rating:
         _ratings["trakt"] = _trakt_rating
-    ratings = (
-        json.dumps({k: list(v) for k, v in _ratings.items()})
-        if _ratings
-        else None
-    )
-    cast = (
-        json.dumps(tmdb_details.get("cast", []))
-        if tmdb_details.get("cast")
-        else None
-    )
-    writers = (
-        ", ".join(tmdb_details.get("writers", []))
-        if tmdb_details.get("writers")
-        else None
-    )
+    ratings = json.dumps({k: list(v) for k, v in _ratings.items()}) if _ratings else None
+    cast = json.dumps(tmdb_details.get("cast", [])) if tmdb_details.get("cast") else None
+    writers = ", ".join(tmdb_details.get("writers", [])) if tmdb_details.get("writers") else None
     directors = (
-        ", ".join(tmdb_details.get("directors", []))
-        if tmdb_details.get("directors")
-        else None
+        ", ".join(tmdb_details.get("directors", [])) if tmdb_details.get("directors") else None
     )
+    tags = ", ".join(tmdb_details.get("tags", [])) if tmdb_details.get("tags") else None
     uniqueids = (
-        json.dumps(tmdb_details.get("uniqueids", {}))
-        if tmdb_details.get("uniqueids")
-        else None
+        json.dumps(tmdb_details.get("uniqueids", {})) if tmdb_details.get("uniqueids") else None
     )
 
     # TVDB fallback for fields TMDB did not return
@@ -300,11 +364,15 @@ def update_movie_metadata(item, http_client, tmdb_client=None, addon=None):
         title = tvdb_search["name"]
 
     # Anime detection: genre contains Animation/Anime AND country contains JP/Japan
-    anime_genres = tmdb_genres if tmdb_genres else (
-        tvdb_search.get("genres", []) if isinstance(tvdb_search.get("genres"), list) else []
+    anime_genres = (
+        tmdb_genres
+        if tmdb_genres
+        else (tvdb_search.get("genres", []) if isinstance(tvdb_search.get("genres"), list) else [])
     )
-    anime_countries = tmdb_country if tmdb_country else (
-        [tvdb_search.get("country")] if tvdb_search.get("country") else []
+    anime_countries = (
+        tmdb_country
+        if tmdb_country
+        else ([tvdb_search.get("country")] if tvdb_search.get("country") else [])
     )
     _anime = is_anime(anime_genres, anime_countries)
     if _anime and genres and "Anime" not in genres:
@@ -360,6 +428,7 @@ def update_movie_metadata(item, http_client, tmdb_client=None, addon=None):
         "cast": cast,
         "writers": writers,
         "directors": directors,
+        "tags": tags,
         "ratings": ratings,
         "uniqueids": uniqueids,
         "anidb_id": None,
@@ -428,8 +497,15 @@ def update_show_metadata(item, http_client, meta_client=None, addon=None):
                     find_result = meta.find_tmdb_id(tvdb_id, external_source="tvdb_id")
                     if find_result:
                         tmdb_id = find_result.get("tmdb_id")
-                except (requests.RequestException, json.JSONDecodeError, KeyError, TypeError) as exc:
-                    log_exception("updater.update_show_metadata.find_tmdb_id", exc, level=xbmc.LOGWARNING)
+                except (
+                    requests.RequestException,
+                    json.JSONDecodeError,
+                    KeyError,
+                    TypeError,
+                ) as exc:
+                    log_exception(
+                        "updater.update_show_metadata.find_tmdb_id", exc, level=xbmc.LOGWARNING
+                    )
             if tmdb_id is not None or tvdb_id is not None:
                 show_details = meta.get_tv_details(tmdb_id=tmdb_id, tvdb_id=tvdb_id)
                 mal_id = None
@@ -451,12 +527,23 @@ def update_show_metadata(item, http_client, meta_client=None, addon=None):
                                 if anilist_id:
                                     anilist_details = anilist_client.get_anime_by_id(anilist_id)
                                     if anilist_details:
-                                        if not show_details.get("genres") and anilist_details.get("genres"):
+                                        if not show_details.get("genres") and anilist_details.get(
+                                            "genres"
+                                        ):
                                             show_details["genres"] = anilist_details["genres"]
-                                        if not show_details.get("studio") and anilist_details.get("studios"):
+                                        if not show_details.get("studio") and anilist_details.get(
+                                            "studios"
+                                        ):
                                             show_details["studio"] = anilist_details["studios"]
-                    except (requests.RequestException, json.JSONDecodeError, KeyError, TypeError) as exc:
-                        log_exception("updater.update_show_metadata.anime", exc, level=xbmc.LOGWARNING)
+                    except (
+                        requests.RequestException,
+                        json.JSONDecodeError,
+                        KeyError,
+                        TypeError,
+                    ) as exc:
+                        log_exception(
+                            "updater.update_show_metadata.anime", exc, level=xbmc.LOGWARNING
+                        )
     except Exception as exc:
         log_exception("updater.update_show_metadata", exc, level=xbmc.LOGWARNING)
 
@@ -472,6 +559,7 @@ def update_show_metadata(item, http_client, meta_client=None, addon=None):
     ep_uniqueids = None
     ep_cast = None
     ep_writers = None
+    ep_directors = None
 
     if season is not None and episode is not None:
         try:
@@ -493,13 +581,21 @@ def update_show_metadata(item, http_client, meta_client=None, addon=None):
                 ep_cast = ep_details.get("cast")
                 ep_crew = ep_details.get("crew", []) or []
                 ep_writer_names = []
+                ep_director_names = []
                 for m in ep_crew:
                     name = m.get("name", "")
-                    if not name or name in ep_writer_names:
+                    if not name:
                         continue
-                    if m.get("department") == "Writing" and m.get("job") in ("Screenplay", "Writer", "Author", "Teleplay"):
-                        ep_writer_names.append(name)
+                    dept = m.get("department")
+                    job = m.get("job")
+                    if dept == "Writing" and job in ("Screenplay", "Writer", "Author", "Teleplay"):
+                        if name not in ep_writer_names:
+                            ep_writer_names.append(name)
+                    if dept == "Directing" and job == "Director":
+                        if name not in ep_director_names:
+                            ep_director_names.append(name)
                 ep_writers = ", ".join(ep_writer_names) if ep_writer_names else None
+                ep_directors = ", ".join(ep_director_names) if ep_director_names else None
         except (requests.RequestException, json.JSONDecodeError, KeyError, TypeError) as exc:
             log_exception("updater.update_show_metadata.episode", exc, level=xbmc.LOGWARNING)
 
@@ -511,9 +607,7 @@ def update_show_metadata(item, http_client, meta_client=None, addon=None):
     if _show_trakt:
         _show_ratings["trakt"] = _show_trakt
     show_ratings = (
-        json.dumps({k: list(v) for k, v in _show_ratings.items()})
-        if _show_ratings
-        else None
+        json.dumps({k: list(v) for k, v in _show_ratings.items()}) if _show_ratings else None
     )
     return {
         "show_title": show_title,
@@ -536,5 +630,6 @@ def update_show_metadata(item, http_client, meta_client=None, addon=None):
         "ep_uniqueids": ep_uniqueids,
         "ep_cast": ep_cast,
         "ep_writers": ep_writers,
+        "ep_directors": ep_directors,
         "show_ratings": show_ratings,
     }

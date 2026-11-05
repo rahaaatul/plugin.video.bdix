@@ -16,10 +16,10 @@ def test_manager_list_movies_across_years():
     try:
         db = DatabaseManager(tmpdir)
         try:
-            db.upsert_movie(tmdb_id=1, year=2026, title="Movie 2026")
-            db.upsert_movie(tmdb_id=2, year=2025, title="Movie 2025")
+            db.upsert_media(tmdb_id=1, year=2026, title="Movie 2026")
+            db.upsert_media(tmdb_id=2, year=2025, title="Movie 2025")
 
-            movies = db.list_movies()
+            movies = db.list_media(type="movie")
             assert len(movies) == 2
             titles = {m["title"] for m in movies}
             assert titles == {"Movie 2026", "Movie 2025"}
@@ -35,12 +35,12 @@ def test_manager_get_movie_across_years():
     try:
         db = DatabaseManager(tmpdir)
         try:
-            db.upsert_movie(tmdb_id=550, year=2026, title="Fight Club")
+            db.upsert_media(tmdb_id=550, year=2026, title="Fight Club")
 
-            movie = db.get_movie(tmdb_id=550)
+            movie = db.get_media(tmdb_id=550, type="movie")
             assert movie is not None
             assert movie["title"] == "Fight Club"
-            assert db.get_movie(tmdb_id=99999) is None
+            assert db.get_media(tmdb_id=99999, type="movie") is None
         finally:
             db.close_all()
     finally:
@@ -53,7 +53,7 @@ def test_manager_upsert_movie_returns_id():
     try:
         db = DatabaseManager(tmpdir)
         try:
-            movie_id = db.upsert_movie(tmdb_id=550, year=2026, title="Fight Club")
+            movie_id = db.upsert_media(tmdb_id=550, year=2026, title="Fight Club")
             assert isinstance(movie_id, int)
             assert movie_id > 0
         finally:
@@ -68,9 +68,9 @@ def test_manager_add_source_uses_movie_id():
     try:
         db = DatabaseManager(tmpdir)
         try:
-            movie_id = db.upsert_movie(tmdb_id=1, year=2026, title="Movie")
+            movie_id = db.upsert_media(tmdb_id=1, year=2026, title="Movie")
             source_id = db.add_source(
-                movie_id=movie_id,
+                media_id=movie_id,
                 year=2026,
                 server="srv",
                 path="/p.mkv",
@@ -125,9 +125,7 @@ def test_manager_upsert_season_uses_show_id():
         db = DatabaseManager(tmpdir)
         try:
             show_id = db.upsert_tvshow(tmdb_id=2, year=2026, title="Show")
-            season_id = db.upsert_season(
-                show_id=show_id, year=2026, season=1, title="Season 1"
-            )
+            season_id = db.upsert_season(show_id=show_id, year=2026, season=1, title="Season 1")
             assert season_id is not None
         finally:
             db.close_all()
@@ -164,9 +162,9 @@ def test_manager_update_source_url_both_databases():
     try:
         db = DatabaseManager(tmpdir)
         try:
-            movie_id = db.upsert_movie(tmdb_id=1, year=2026, title="Movie")
+            movie_id = db.upsert_media(tmdb_id=1, year=2026, title="Movie")
             db.add_source(
-                movie_id=movie_id,
+                media_id=movie_id,
                 year=2026,
                 server="srv",
                 path="/p.mkv",

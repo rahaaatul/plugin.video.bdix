@@ -11,8 +11,8 @@ truth for database file paths (per-year ``movies/{year}.db`` and
 Usage:
     from resources.lib.api import BDIXApi
     api = BDIXApi()  # or BDIXApi(db_manager) for an injected manager
-    movies = api.list_movies(year=2024)
-    sources = api.get_sources(movie_id=123)
+    movies = api.list_media(type="movie", year=2024)
+    sources = api.get_sources(media_id=123)
     results = api.search("inception")
 """
 
@@ -27,34 +27,34 @@ class BDIXApi:
             db_manager = DatabaseManager()
         self.db = db_manager
 
-    def list_movies(self, year=None, limit=100, title=None):
-        """Return list of movie dicts, optionally filtered by year and/or title.
+    def list_media(self, year=None, limit=100, title=None):
+        """Return list of media dicts, optionally filtered by year and/or title.
 
         Filtering is pushed down to SQL (WHERE year=? / title LIKE ?) so
         the SQLite engine does the work and Python memory stays minimal.
         """
-        return self.db.list_movies(title=title, year=year, limit=limit)
+        return self.db.list_media(type="movie", title=title, year=year, limit=limit)
 
-    def get_movie(self, tmdb_id=None, tvdb_id=None, id=None):
-        """Return a movie dict (with embedded sources) by tmdb_id/tvdb_id/id."""
-        return self.db.get_movie(tmdb_id=tmdb_id, tvdb_id=tvdb_id, id=id)
+    def get_media(self, tmdb_id=None, tvdb_id=None, id=None):
+        """Return a media dict (with embedded sources) by tmdb_id/tvdb_id/id."""
+        return self.db.get_media(tmdb_id=tmdb_id, tvdb_id=tvdb_id, id=id, type="movie")
 
-    def get_sources(self, movie_id=None, url=None):
+    def get_sources(self, media_id=None, url=None):
         """Return source dicts (server, path, url, quality).
 
-        Exactly one of ``movie_id`` or ``url`` must be provided.
+        Exactly one of ``media_id`` or ``url`` must be provided.
         """
-        if movie_id is not None:
-            return self.db.get_sources_for_movie(movie_id)
+        if media_id is not None:
+            return self.db.get_sources_for_media(media_id)
 
         if url is not None:
             return self.db.get_sources_by_url(url)
 
-        raise ValueError("Either movie_id or url must be provided")
+        raise ValueError("Either media_id or url must be provided")
 
     def search(self, query, limit=50):
-        """Search movies by title (case-insensitive substring via SQL LIKE)."""
-        return self.db.list_movies(title=query, limit=limit)
+        """Search media by title (case-insensitive substring via SQL LIKE)."""
+        return self.db.list_media(type="movie", title=query, limit=limit)
 
 
 __all__ = ["BDIXApi"]

@@ -53,7 +53,9 @@ ADDON_NAME = ADDON.getAddonInfo("name")
 DB_PATH = xbmcvfs.translatePath("special://temp/plugin.video.bdix")
 
 log(
-    "addon.py module loaded, id={} name={} version={}".format(ADDON_ID, ADDON_NAME, ADDON.getAddonInfo("version")),
+    "addon.py module loaded, id={} name={} version={}".format(
+        ADDON_ID, ADDON_NAME, ADDON.getAddonInfo("version")
+    ),
     level=xbmc.LOGINFO,
     addon=ADDON,
 )
@@ -98,8 +100,6 @@ def get_database():
     return DatabaseManager(DB_PATH)
 
 
-
-
 def get_servers():
     """Return all server URLs sourced from providers."""
     return list(_all_servers)
@@ -133,6 +133,7 @@ def _expose_available_art(listitem, item):
         listitem.setAvailableFanart(fanart_urls)
     except Exception:
         pass
+
 
 def _mark_scrape_complete(stats):
     """Record scrape completion state in settings.
@@ -202,10 +203,13 @@ def _run_indexing_with_progress(
 
     if notification_msg and is_scraping_notifications_enabled(ADDON):
         if isinstance(stats, dict):
-            notify_info(notification_msg % (
-                stats.get("movies_stored", 0),
-                stats.get("sources_added", 0),
-            ))
+            notify_info(
+                notification_msg
+                % (
+                    stats.get("movies_stored", 0),
+                    stats.get("sources_added", 0),
+                )
+            )
         else:
             notify_info(notification_msg % stats)
 
@@ -478,9 +482,12 @@ def _run_background_index(addon_handle, base_url):
     thread.start()
 
     if is_startup_notifications_enabled(ADDON):
-        notify_info("Indexing started in background. Movies and Shows folders will populate as indexing runs.")
+        notify_info(
+            "Indexing started in background. Movies and Shows folders will populate as indexing runs."
+        )
 
     # Aggressive start toast handled above (startup_notifications). Good.
+
 
 def maybe_prompt_indexing(addon_handle, base_url):
     """Show a once-only yes/no prompt on first addon open asking whether to index."""
@@ -531,7 +538,7 @@ def browse_movies(addon_handle, base_url):
 
     db_manager = get_database()
     try:
-        movies = db_manager.list_movies()
+        movies = db_manager.list_media(type="movie")
     finally:
         db_manager.close_all()
 
@@ -568,6 +575,8 @@ def browse_movies(addon_handle, base_url):
             infotag.setWriters(item["writers"].split(", "))
         if item.get("directors"):
             infotag.setDirectors(item["directors"].split(", "))
+        if item.get("tags"):
+            infotag.setTags(item["tags"].split(", "))
         if item.get("premiered"):
             infotag.setPremiered(item["premiered"])
         if item.get("rating") is not None:
@@ -589,11 +598,21 @@ def browse_movies(addon_handle, base_url):
                 )
             }
         if ratings:
-            norm = {k: (float(v[0]), int(v[1])) for k, v in ratings.items() if isinstance(v, (list, tuple)) and len(v) >= 2}
+            norm = {
+                k: (float(v[0]), int(v[1]))
+                for k, v in ratings.items()
+                if isinstance(v, (list, tuple)) and len(v) >= 2
+            }
             if norm:
                 default = "themoviedb" if "themoviedb" in norm else next(iter(norm))
                 infotag.setRatings(norm, default)
-        if item.get("anidb_id") or item.get("anilist_id") or item.get("mal_id") or item.get("tmdb_id") or item.get("tvdb_id"):
+        if (
+            item.get("anidb_id")
+            or item.get("anilist_id")
+            or item.get("mal_id")
+            or item.get("tmdb_id")
+            or item.get("tvdb_id")
+        ):
             ids = {}
             # AniDB is primary UniqueID for anime, then AniList, MAL, TMDB, TVDB
             if item.get("anidb_id"):
@@ -606,10 +625,14 @@ def browse_movies(addon_handle, base_url):
                 ids["tmdb"] = str(item["tmdb_id"])
             if item.get("tvdb_id"):
                 ids["tvdb"] = str(item["tvdb_id"])
-            primary = "anidb" if item.get("anidb_id") else (
-                "anilist" if item.get("anilist_id") else (
-                    "mal" if item.get("mal_id") else (
-                        "tmdb" if item.get("tmdb_id") else "tvdb"
+            primary = (
+                "anidb"
+                if item.get("anidb_id")
+                else (
+                    "anilist"
+                    if item.get("anilist_id")
+                    else (
+                        "mal" if item.get("mal_id") else ("tmdb" if item.get("tmdb_id") else "tvdb")
                     )
                 )
             )
@@ -679,7 +702,16 @@ def browse_movies(addon_handle, base_url):
                 pass
 
         # Playable: route through this addon's play action
-        play_url = build_url(base_url, action="play", tmdb_id=str(item["tmdb_id"]))
+        tmdb_id = item.get("tmdb_id")
+        media_id = item.get("id")
+        year = item.get("year")
+        play_url = build_url(
+            base_url,
+            action="play",
+            tmdb_id=str(tmdb_id) if tmdb_id else "",
+            media_id=str(media_id) if media_id else "",
+            year=str(year) if year else "",
+        )
         listitem.setProperty("IsPlayable", "true")
 
         xbmcplugin.addDirectoryItem(
@@ -710,9 +742,7 @@ def browse(addon_handle, base_url):
     )
     movies_item = xbmcgui.ListItem("Movies")
     movies_item.setProperty("IsFolder", "true")
-    movies_item.setArt(
-        {"icon": movies_icon, "thumb": movies_icon, "poster": movies_icon}
-    )
+    movies_item.setArt({"icon": movies_icon, "thumb": movies_icon, "poster": movies_icon})
     xbmcplugin.addDirectoryItem(
         handle=addon_handle,
         url=movies_url,
@@ -757,9 +787,7 @@ def browse(addon_handle, base_url):
         str(Path(ADDON.getAddonInfo("path")) / "resources" / "icons" / "settings.png")
     )
     settings_item = xbmcgui.ListItem("Settings")
-    settings_item.setArt(
-        {"icon": settings_icon, "thumb": settings_icon, "poster": settings_icon}
-    )
+    settings_item.setArt({"icon": settings_icon, "thumb": settings_icon, "poster": settings_icon})
     xbmcplugin.addDirectoryItem(
         handle=addon_handle,
         url=settings_url,
@@ -770,31 +798,62 @@ def browse(addon_handle, base_url):
     xbmcplugin.endOfDirectory(addon_handle, succeeded=True)
 
 
-def play(addon_handle, tmdb_id_str):
-    """Resolve a movie by TMDB id to a direct playable URL."""
-    log(f"play(): resolving tmdb_id={tmdb_id_str}")
-    try:
-        tmdb_id = int(tmdb_id_str)
-    except (TypeError, ValueError):
-        log(f"play(): invalid tmdb_id={tmdb_id_str!r}")
-        notify_error("Movie not found")
-        xbmcplugin.setResolvedUrl(addon_handle, False, xbmcgui.ListItem())
-        return
+def play(addon_handle, tmdb_id_str, media_id_str="", year_str=""):
+    """Resolve a movie to a direct playable URL.
 
-    db_manager = get_database()
-    try:
-        movie = db_manager.get_movie(tmdb_id=tmdb_id)
-    finally:
-        db_manager.close_all()
+    Primary lookup is by TMDB id.  When a scrape failed to match any TMDB/TVDB
+    id (e.g. obscure titles with weird file names), fall back to the row id
+    within that movie's year shard so playable-but-unmatched items still
+    resolve to their stored source.
+    """
+    log(f"play(): resolving tmdb_id={tmdb_id_str} media_id={media_id_str} year={year_str}")
+
+    tmdb_id = None
+    if tmdb_id_str:
+        try:
+            tmdb_id = int(tmdb_id_str)
+        except (TypeError, ValueError):
+            log(f"play(): invalid tmdb_id={tmdb_id_str!r}")
+            tmdb_id = None
+
+    media_id = None
+    year = None
+    if media_id_str:
+        try:
+            media_id = int(media_id_str)
+        except (TypeError, ValueError):
+            media_id = None
+    if year_str:
+        try:
+            year = int(year_str)
+        except (TypeError, ValueError):
+            year = None
+
+    movie = None
+    if tmdb_id is not None:
+        db_manager = get_database()
+        try:
+            movie = db_manager.get_media(tmdb_id=tmdb_id, type="movie")
+        finally:
+            db_manager.close_all()
+
+    # Row-id fallback: lookup within the specific year shard.
+    if movie is None and media_id is not None and year is not None:
+        db_manager = get_database()
+        try:
+            db = db_manager.get_movie_db(year)
+            movie = db.get_media(id=media_id, type="movie")
+        finally:
+            db_manager.close_all()
 
     if not movie:
-        log(f"play(): movie tmdb_id={tmdb_id} not found in DB")
+        log("play(): movie not found in DB")
         notify_error("Movie not found")
         xbmcplugin.setResolvedUrl(addon_handle, False, xbmcgui.ListItem())
         return
 
     if not movie["sources"]:
-        log(f"play(): movie tmdb_id={tmdb_id} found but has no sources")
+        log(f"play(): movie tmdb_id={movie.get('tmdb_id')} found but has no sources")
         notify_error("No playable source for {}".format(movie.get("title", "unknown")))
         xbmcplugin.setResolvedUrl(addon_handle, False, xbmcgui.ListItem())
         return
@@ -907,11 +966,21 @@ def browse_tvshows(addon_handle, base_url):
                 )
             }
         if ratings:
-            norm = {k: (float(v[0]), int(v[1])) for k, v in ratings.items() if isinstance(v, (list, tuple)) and len(v) >= 2}
+            norm = {
+                k: (float(v[0]), int(v[1]))
+                for k, v in ratings.items()
+                if isinstance(v, (list, tuple)) and len(v) >= 2
+            }
             if norm:
                 default = "themoviedb" if "themoviedb" in norm else next(iter(norm))
                 infotag.setRatings(norm, default)
-        if show.get("anidb_id") or show.get("anilist_id") or show.get("mal_id") or show.get("tmdb_id") or show.get("tvdb_id"):
+        if (
+            show.get("anidb_id")
+            or show.get("anilist_id")
+            or show.get("mal_id")
+            or show.get("tmdb_id")
+            or show.get("tvdb_id")
+        ):
             ids = {}
             # AniDB is primary UniqueID for anime, then AniList, MAL, TMDB, TVDB
             if show.get("anidb_id"):
@@ -924,10 +993,14 @@ def browse_tvshows(addon_handle, base_url):
                 ids["tmdb"] = str(show["tmdb_id"])
             if show.get("tvdb_id"):
                 ids["tvdb"] = str(show["tvdb_id"])
-            primary = "anidb" if show.get("anidb_id") else (
-                "anilist" if show.get("anilist_id") else (
-                    "mal" if show.get("mal_id") else (
-                        "tmdb" if show.get("tmdb_id") else "tvdb"
+            primary = (
+                "anidb"
+                if show.get("anidb_id")
+                else (
+                    "anilist"
+                    if show.get("anilist_id")
+                    else (
+                        "mal" if show.get("mal_id") else ("tmdb" if show.get("tmdb_id") else "tvdb")
                     )
                 )
             )
@@ -997,9 +1070,7 @@ def browse_tvshows(addon_handle, base_url):
                 pass
 
         # Browse into seasons of this show
-        seasons_url = build_url(
-            base_url, action="browse_seasons", show_tmdb_id=str(show["id"])
-        )
+        seasons_url = build_url(base_url, action="browse_seasons", show_tmdb_id=str(show["id"]))
         listitem.setProperty("IsFolder", "true")
 
         xbmcplugin.addDirectoryItem(
@@ -1086,13 +1157,9 @@ def browse_seasons(addon_handle, base_url, show_tmdb_id_str):
         )
 
     if season_count == 0:
-        log(
-            f"browse_seasons(): no seasons found for show_tmdb_id={show_tmdb_id}"
-        )
+        log(f"browse_seasons(): no seasons found for show_tmdb_id={show_tmdb_id}")
 
-    log(
-        f"browse_seasons(): added {season_count} seasons for show_tmdb_id={show_tmdb_id}"
-    )
+    log(f"browse_seasons(): added {season_count} seasons for show_tmdb_id={show_tmdb_id}")
 
     xbmcplugin.endOfDirectory(addon_handle, succeeded=True)
 
@@ -1166,7 +1233,9 @@ def browse_episodes(addon_handle, base_url, show_tmdb_id_str, season_str):
         ep_cast_raw = ep.get("cast")
         if ep_cast_raw:
             try:
-                ep_cast_list = json.loads(ep_cast_raw) if isinstance(ep_cast_raw, str) else ep_cast_raw
+                ep_cast_list = (
+                    json.loads(ep_cast_raw) if isinstance(ep_cast_raw, str) else ep_cast_raw
+                )
                 actors = [
                     xbmc.Actor(
                         c.get("name", "") if isinstance(c, dict) else "",
@@ -1184,6 +1253,8 @@ def browse_episodes(addon_handle, base_url, show_tmdb_id_str, season_str):
 
         if ep.get("writers"):
             infotag.setWriters(ep["writers"].split(", "))
+        if ep.get("directors"):
+            infotag.setDirectors(ep["directors"].split(", "))
 
         # Playable: route through play_episode action
         play_url = build_url(
@@ -1234,9 +1305,7 @@ def play_episode(addon_handle, show_tmdb_id_str, season_str, episode_str):
         xbmcplugin.setResolvedUrl(addon_handle, False, xbmcgui.ListItem())
         return
 
-    listitem = xbmcgui.ListItem(
-        ep.get("title") or f"S{season:02d}E{episode:02d}", path=ep["url"]
-    )
+    listitem = xbmcgui.ListItem(ep.get("title") or f"S{season:02d}E{episode:02d}", path=ep["url"])
     listitem.setMimeType("video/*")
     listitem.setProperty("IsPlayable", "true")
     infotag = listitem.getVideoInfoTag()
@@ -1274,7 +1343,6 @@ def play_episode(addon_handle, show_tmdb_id_str, season_str, episode_str):
     xbmcplugin.setResolvedUrl(addon_handle, True, listitem)
 
 
-
 def main():
     addon_handle = int(sys.argv[1])
     base_url = sys.argv[0]
@@ -1287,8 +1355,10 @@ def main():
 
     if action == "play":
         tmdb_id = args.get("tmdb_id")
-        if tmdb_id:
-            play(addon_handle, tmdb_id)
+        media_id = args.get("media_id")
+        year = args.get("year")
+        if tmdb_id or (media_id and year):
+            play(addon_handle, tmdb_id or "", media_id or "", year or "")
         else:
             xbmcplugin.setResolvedUrl(addon_handle, False, xbmcgui.ListItem())
 

@@ -1,7 +1,6 @@
 """PluginRegistry for provider plugins."""
 
 
-
 class PluginRegistry:
     def __init__(self):
         self._plugins = []

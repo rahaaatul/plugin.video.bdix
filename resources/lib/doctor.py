@@ -106,9 +106,7 @@ def _list_parent_folder(http_client, url):
     from resources.lib.scrape.providers.dhakaflix.crawler import _iter_links
 
     parsed = urlparse(url)
-    parent_url = (
-        parsed.scheme + "://" + parsed.netloc + parsed.path.rsplit("/", 1)[0] + "/"
-    )
+    parent_url = parsed.scheme + "://" + parsed.netloc + parsed.path.rsplit("/", 1)[0] + "/"
 
     ok, html, _err = http_client.get(parent_url)
     if not ok:
@@ -151,7 +149,7 @@ class Doctor:
         return self.results
 
     def _heal_movie_sources(self):
-        sources = self.db.get_all_movie_sources()
+        sources = self.db.get_all_media_sources()
         for src in sources:
             self.results["checked"] += 1
             url = src["url"]
@@ -276,7 +274,11 @@ def run_doctor():
         from resources.lib.core.settings import _get_addon
 
         _addon = _get_addon()
-        addon_dir = _addon.getAddonInfo("path") if _addon is not None else xbmcaddon.Addon().getAddonInfo("path")
+        addon_dir = (
+            _addon.getAddonInfo("path")
+            if _addon is not None
+            else xbmcaddon.Addon().getAddonInfo("path")
+        )
     except Exception:
         addon_dir = xbmcaddon.Addon().getAddonInfo("path")
     sys.path.insert(0, addon_dir)
@@ -295,12 +297,7 @@ def run_doctor():
 
     # Show results dialog
     msg = (
-        "BDIX Doctor complete\n\n"
-        "Checked: {}\n"
-        "OK: {}\n"
-        "Broken: {}\n"
-        "Fixed: {}\n"
-        "Unfixed: {}"
+        "BDIX Doctor complete\n\nChecked: {}\nOK: {}\nBroken: {}\nFixed: {}\nUnfixed: {}"
     ).format(
         results["checked"],
         results["ok"],
@@ -314,7 +311,5 @@ def run_doctor():
 
 if __name__ == "__main__":
     # Standalone mode — needs Kodi context, so just print usage
-    print(
-        "BDIX Doctor — run from within Kodi via Runscript(plugin.video.bdix,action=doctor)"
-    )
+    print("BDIX Doctor — run from within Kodi via Runscript(plugin.video.bdix,action=doctor)")
     print("Or set DB_PATH and import Doctor directly.")

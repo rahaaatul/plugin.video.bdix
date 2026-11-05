@@ -1,4 +1,5 @@
 """DhakaFlix documentary provider (mixed movie/show)."""
+
 from resources.lib.scrape.providers.dhakaflix.crawler import H5aiCrawler
 
 
@@ -25,4 +26,3 @@ class DhakaFlixDocumentaryPlugin(H5aiCrawler):
             if not _is_show_item(item):
                 continue
             yield item
-

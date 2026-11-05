@@ -24,9 +24,12 @@ except ImportError:
 from resources.lib.core.settings import is_connection_notifications_enabled
 from resources.lib.core.telemetry import log, log_and_notify
 
+_MAX_RETRIES = 3
+_BACKOFF_BASE = 1.0  # seconds, doubled on each retry
+
 
 class HttpClient:
-    """Thin requests wrapper with optional rate-limiting."""
+    """Thin requests wrapper with optional rate-limiting and 429 backoff."""
 
     def __init__(self, delay: float = 0.0, user_agent: str | None = None, addon=None):
         self.delay = delay
@@ -58,38 +61,65 @@ class HttpClient:
         return url
 
     def get(self, url, timeout=None, headers=None, params=None):
-        self._rate_limit()
-        self._last_request = time.time()
         if params:
             import urllib.parse
 
             query = urllib.parse.urlencode(params)
             separator = "&" if "?" in url else "?"
             url = url + separator + query
+
         if xbmc is not None:
             log(f"BDIX HTTP: GET {url}", xbmc.LOGDEBUG)
         if self._session is None:
             return False, "", "requests not available"
-        try:
-            resp = self._session.get(
-                url, headers=headers or {}, params=None, timeout=timeout or 15
-            )
-            body = resp.text
-            if xbmc is not None:
-                log(f"BDIX HTTP: GET {url} -> {len(body)} bytes", xbmc.LOGDEBUG)
-            if resp.status_code >= 400:
-                return False, body, f"HTTP {resp.status_code}"
-            return True, body, None
-        except (requests.RequestException, ConnectionError, OSError) as exc:
-            if xbmc is not None:
-                log_and_notify(
-                    "Connection failed while fetching data.",
-                    technical_details="BDIX HTTP: GET {} FAILED: {}".format(url, exc),
-                    level=xbmc.LOGWARNING,
-                    addon=self.addon,
-                    notify=is_connection_notifications_enabled(self.addon),
+
+        backoff = _BACKOFF_BASE
+        last_body = ""
+        last_status = None
+        for attempt in range(_MAX_RETRIES + 1):
+            self._rate_limit()
+            self._last_request = time.time()
+            try:
+                resp = self._session.get(
+                    url, headers=headers or {}, params=None, timeout=timeout or 15
                 )
-            return False, "", str(exc)
+                last_body = resp.text
+                last_status = resp.status_code
+                if xbmc is not None:
+                    log(
+                        f"BDIX HTTP: GET {url} -> {len(last_body)} bytes (attempt {attempt + 1})",
+                        xbmc.LOGDEBUG,
+                    )
+                if resp.status_code == 429 and attempt < _MAX_RETRIES:
+                    retry_after = resp.headers.get("Retry-After")
+                    if retry_after:
+                        try:
+                            wait = float(retry_after)
+                        except (ValueError, TypeError):
+                            wait = backoff
+                    else:
+                        wait = backoff
+                    log(
+                        f"BDIX HTTP: rate limited on {url}, retrying in {wait}s",
+                        xbmc.LOGWARNING,
+                    )
+                    time.sleep(wait)
+                    backoff *= 2
+                    continue
+                if resp.status_code >= 400:
+                    return False, last_body, f"HTTP {resp.status_code}"
+                return True, last_body, None
+            except (requests.RequestException, ConnectionError, OSError) as exc:
+                if xbmc is not None:
+                    log_and_notify(
+                        "Connection failed while fetching data.",
+                        technical_details="BDIX HTTP: GET {} FAILED: {}".format(url, exc),
+                        level=xbmc.LOGWARNING,
+                        addon=self.addon,
+                        notify=is_connection_notifications_enabled(self.addon),
+                    )
+                return False, "", str(exc)
+        return False, last_body, f"HTTP {last_status} (retries exhausted)"
 
     def head(self, url, timeout=None, headers=None):
         self._rate_limit()
@@ -99,9 +129,7 @@ class HttpClient:
         if self._session is None:
             return False, 0, "requests not available"
         try:
-            resp = self._session.head(
-                url, headers=headers or {}, timeout=timeout or 10
-            )
+            resp = self._session.head(url, headers=headers or {}, timeout=timeout or 10)
             if xbmc is not None:
                 log(f"BDIX HTTP: HEAD {url} -> {resp.status_code}", xbmc.LOGDEBUG)
             return True, resp.status_code, None
