@@ -21,7 +21,7 @@ VIDEO_EXTENSIONS = (
     ".m2ts",
 )
 
-_YEAR_FOLDER_RE = re.compile(r"\((\d{4})\)")
+_YEAR_FOLDER_RE = re.compile(r"(19\d\d|20\d\d)")
 _SHOW_FOLDER_RE = re.compile(
     r"^(.*?)\s*\(TV\s*(?:Mini\s*)?(?:Series|Documentary|Cartoon|Movie|Special|Anime|OVA|ONA)\s*(\d{4})",
     re.IGNORECASE,
@@ -29,7 +29,7 @@ _SHOW_FOLDER_RE = re.compile(
 _SHOW_FOLDER_RE_LOOSE = re.compile(
     r"^(.*?)\s*\((\d{4})\)", re.IGNORECASE
 )
-_EPISODE_RE = re.compile(r"[._-]S(\d{1,2})E(\d{1,2})[._-]", re.IGNORECASE)
+_EPISODE_RE = re.compile(r"[._\s-]S(\d{1,2})E(\d{1,2})(?:[._\s-]|$)", re.IGNORECASE)
 
 
 def _quality_from_path(path):
@@ -103,6 +103,10 @@ def _parse_episode_filename(filename):
 
 
 class BaseScraperPlugin(ABC):
+    server: str | None = None
+    name: str | None = None
+    setting_id: str | None = None
+
     def __init__(self, http_client, base_url, server=None):
         self.http = http_client
         self.base_url = base_url.rstrip("/") + "/"
@@ -119,10 +123,6 @@ class BaseScraperPlugin(ABC):
 
     def can_handle(self, url: str) -> bool:
         return True
-
-    @property
-    def name(self) -> str:
-        return getattr(self.__class__, "name", None)
 
     def _normalise(self, url):
         from urllib.parse import urlparse

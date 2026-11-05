@@ -73,12 +73,8 @@ class DhakaFlixAewPlugin(H5aiCrawler):
             return
 
         for f in folders:
+            if max_shows and state["shows_crawled"] >= max_shows:
+                break
             child_url = self._normalise(f["absolute_url"])
-            child_name = f["display_name"]
-            if _parse_date_show(child_name) is not None or _parse_show_folder_name_loose(child_name) is not None:
-                if max_shows and state["shows_crawled"] >= max_shows:
-                    break
-                yield from self._crawl(child_url, state, max_shows, max_seasons, visited)
-            else:
-                yield from self._crawl(child_url, state, max_shows, max_seasons, visited)
+            yield from self._crawl(child_url, state, max_shows, max_seasons, visited)
 

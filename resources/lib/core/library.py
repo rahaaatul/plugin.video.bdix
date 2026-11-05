@@ -12,6 +12,8 @@ try:
 except ImportError:
     xbmc = None
 
+from resources.lib.core.logger import log
+
 
 def _parse_artwork(item):
     """Parse artwork from a database record dict.
@@ -51,7 +53,7 @@ def _parse_artwork(item):
 
 def select_source(sources: list[dict], mode: str | None = None) -> tuple[str | None, dict | list[dict] | None]:
     if xbmc is not None:
-        xbmc.log(
+        log(
             f"BDIX LIB: select_source mode={mode} sources={len(sources)}",
             xbmc.LOGDEBUG,
         )
@@ -87,7 +89,7 @@ def select_source(sources: list[dict], mode: str | None = None) -> tuple[str | N
 
 def movie_to_item(movie: dict) -> dict:
     if xbmc is not None:
-        xbmc.log(
+        log(
             "BDIX LIB: movie_to_item title={}".format(movie.get("title", "?")), xbmc.LOGDEBUG
         )
     """
@@ -118,7 +120,6 @@ def movie_to_item(movie: dict) -> dict:
 
     return {
         "tmdb_id": movie.get("tmdb_id"),
-        "real_tmdb_id": movie.get("real_tmdb_id"),
         "title": movie.get("title") or "",
         "original_title": movie.get("original_title") or "",
         "year": movie.get("year"),

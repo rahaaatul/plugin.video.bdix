@@ -6,6 +6,7 @@ import sqlite3
 import xbmc
 
 from resources.lib.core.extract import _extract_path_year
+from resources.lib.core.logger import log
 from resources.lib.metadata.updater import update_movie_metadata, update_show_metadata
 from resources.lib.scrape.providers.registry import registry
 
@@ -102,7 +103,10 @@ def run_universal_pipeline(
         # Check if module is enabled via addon settings
         if addon is not None and hasattr(plugin_class, "setting_id"):
             try:
-                if addon.getSetting(plugin_class.setting_id) != "true":
+                val = addon.getSetting(plugin_class.setting_id)
+                # Missing/unmigrated settings default to enabled; only an
+                # explicit "false" disables a provider.
+                if val == "false":
                     continue
             except Exception:
                 pass
@@ -140,7 +144,7 @@ def run_universal_pipeline(
                     break
 
                 if not item.get("url"):
-                    xbmc.log("BDIX: missing url, skipping item", xbmc.LOGWARNING)
+                    log("BDIX: missing url, skipping item", xbmc.LOGWARNING)
                     continue
 
                 abs_url = item.get("url", "")
@@ -157,16 +161,16 @@ def run_universal_pipeline(
                     else:
                         media_class = "movie"
                     item["media_class"] = media_class
-                    xbmc.log(
+                    log(
                         "BDIX: media_class missing, inferred %s" % media_class,
-                        xbmc.LOGWARNING,
+                        xbmc.LOGDEBUG,
                     )
 
                 if media_class == "show":
                     # TV show processing
                     show_title = item.get("show_title", "")
                     if not show_title:
-                        xbmc.log("BDIX: missing show_title, skipping item", xbmc.LOGWARNING)
+                        log("BDIX: missing show_title, skipping item", xbmc.LOGWARNING)
                         continue
 
                     show_year = item.get("show_year")
@@ -179,20 +183,20 @@ def run_universal_pipeline(
                     if show_meta is None:
                         continue
 
-                    real_tvdb_id = show_meta["tvdb_id"]
-                    real_tmdb_id = show_meta["tmdb_id"]
+                    tvdb_id = show_meta["tvdb_id"]
+                    tmdb_id = show_meta["tmdb_id"]
                     show_details = show_meta["show_details"]
 
                     show_id = None
-                    if real_tvdb_id is not None and show_details is not None:
+                    if tvdb_id is not None and show_details is not None:
                         if show_title in seen_shows:
                             cached = seen_shows[show_title]
                             show_id = cached.get("show_id")
                         else:
                             show_db = _get_show_db(show_year)
                             show_id = show_db.upsert_tvshow(
-                                tmdb_id=real_tmdb_id,
-                                tvdb_id=real_tvdb_id,
+                                tmdb_id=tmdb_id,
+                                tvdb_id=tvdb_id,
                                 title=show_details.get("title", show_title),
                                 original_title=show_details.get("original_title"),
                                 year=show_details.get("year"),
@@ -224,22 +228,22 @@ def run_universal_pipeline(
                                 seasons_count=show_details.get("seasons_count"),
                             )
                             seen_shows[show_title] = {
-                                "tvdb_id": real_tvdb_id,
-                                "tmdb_id": real_tmdb_id,
+                                "tvdb_id": tvdb_id,
+                                "tmdb_id": tmdb_id,
                                 "show_id": show_id,
                             }
                             stats["shows_found"] += 1
 
-                    if show_id is None and real_tvdb_id is not None:
+                    if show_id is None and tvdb_id is not None:
                         if show_title in seen_shows:
                             show_id = seen_shows[show_title].get("show_id")
 
                     if show_id is None:
-                        xbmc.log("BDIX: show_id missing, skipping season/episode storage", xbmc.LOGWARNING)
+                        log("BDIX: show_id missing, skipping season/episode storage", xbmc.LOGWARNING)
                         continue
 
                     if season is None or episode is None:
-                        xbmc.log("BDIX: season/episode missing, skipping episode storage", xbmc.LOGWARNING)
+                        log("BDIX: season/episode missing, skipping episode storage", xbmc.LOGWARNING)
                         continue
 
                     show_db = _get_show_db(show_year)
@@ -296,7 +300,7 @@ def run_universal_pipeline(
 
                     meta = update_movie_metadata(item, http_client, tmdb_client=tmdb_client, addon=addon)
                     if meta is None:
-                        xbmc.log("BDIX: missing title, skipping item", xbmc.LOGWARNING)
+                        log("BDIX: missing title, skipping item", xbmc.LOGWARNING)
                         continue
 
                     title = meta["title"]
@@ -307,7 +311,7 @@ def run_universal_pipeline(
                             year = path_year
                             meta["year"] = year
                         else:
-                            xbmc.log("BDIX: missing year, skipping item", xbmc.LOGWARNING)
+                            log("BDIX: missing year, skipping item", xbmc.LOGWARNING)
                             continue
 
                     db = _get_movie_db(year)
@@ -366,7 +370,7 @@ def run_universal_pipeline(
         except (ValueError, OSError) as exc:
             msg = f"{server_url}: {exc}"
             stats["errors"].append(msg)
-            xbmc.log(f"BDIX service: scrape error for {server_url}: {exc}", xbmc.LOGERROR)
+            log(f"BDIX service: scrape error for {server_url}: {exc}", xbmc.LOGERROR)
 
         if movie_progress_callback:
             movie_progress_callback(

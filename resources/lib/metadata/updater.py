@@ -30,6 +30,7 @@ def update_movie_metadata(item, http_client, tmdb_client=None, addon=None):
 
         _api_key = get_tmdb_api_key(addon)
 
+    cache_key = None
     if title:
         cache_key = (title, year, hash(_api_key))
         if cache_key in _MOVIE_CACHE:
@@ -44,7 +45,7 @@ def update_movie_metadata(item, http_client, tmdb_client=None, addon=None):
     if not year and path_year:
         year = path_year
 
-    real_tmdb_id = None
+    tmdb_id = None
     poster_url = ""
     backdrop_url = ""
     plot = ""
@@ -66,8 +67,8 @@ def update_movie_metadata(item, http_client, tmdb_client=None, addon=None):
     try:
         search = tmdb.search_movie(title, year=year)
         if search:
-            real_tmdb_id = int(search["id"])
-            details = tmdb.get_movie_details(real_tmdb_id)
+            tmdb_id = int(search["id"])
+            details = tmdb.get_movie_details(tmdb_id)
             if details:
                 poster_url = details.get("poster_url", "") or ""
                 backdrop_url = details.get("backdrop_url", "") or ""
@@ -105,19 +106,10 @@ def update_movie_metadata(item, http_client, tmdb_client=None, addon=None):
     except Exception:
         pass
 
-    pseudo_tmdb = None
-    try:
-        from resources.lib.core.settings import pseudo_id
-
-        pseudo_tmdb = pseudo_id(item.get("url", ""))
-    except Exception:
-        pseudo_tmdb = None
-    store_tmdb_id = real_tmdb_id if real_tmdb_id else pseudo_tmdb
-
     _result = {
         "title": title,
         "year": year,
-        "tmdb_id": store_tmdb_id,
+        "tmdb_id": tmdb_id,
         "poster_url": poster_url,
         "backdrop_url": backdrop_url,
         "plot": plot,
@@ -136,7 +128,7 @@ def update_movie_metadata(item, http_client, tmdb_client=None, addon=None):
         "cast": cast,
         "uniqueids": uniqueids,
     }
-    if title:
+    if title and cache_key is not None:
         _MOVIE_CACHE[cache_key] = _result
     return _result
 
@@ -154,15 +146,15 @@ def update_show_metadata(item, http_client, meta_client=None, addon=None):
     if not show_title:
         return None
 
-    real_tvdb_id = None
-    real_tmdb_id = None
+    tvdb_id = None
+    tmdb_id = None
     show_details = None
     try:
         search = meta.search_tvshow(show_title, year=show_year)
         if search:
-            real_tvdb_id = int(search["id"])
-            real_tmdb_id = search.get("tmdb_id")
-            show_details = meta.get_tv_details(real_tvdb_id)
+            tvdb_id = int(search["id"])
+            tmdb_id = search.get("tmdb_id")
+            show_details = meta.get_tv_details(tvdb_id)
     except Exception:
         pass
 
@@ -177,9 +169,9 @@ def update_show_metadata(item, http_client, meta_client=None, addon=None):
     ep_air_date = None
     ep_uniqueids = None
 
-    if real_tvdb_id is not None and season is not None and episode is not None:
+    if tvdb_id is not None and season is not None and episode is not None:
         try:
-            ep_details = meta.get_episode_details(real_tvdb_id, season, episode)
+            ep_details = meta.get_episode_details(tvdb_id, season, episode)
             if ep_details:
                 ep_poster_url = ep_details.get("poster_url", "") or ""
                 ep_plot = ep_details.get("plot", "") or ""
@@ -200,8 +192,8 @@ def update_show_metadata(item, http_client, meta_client=None, addon=None):
         "show_year": show_year,
         "season": season,
         "episode": episode,
-        "tvdb_id": real_tvdb_id,
-        "tmdb_id": real_tmdb_id,
+        "tvdb_id": tvdb_id,
+        "tmdb_id": tmdb_id,
         "show_details": show_details,
         "ep_title": ep_title,
         "ep_plot": ep_plot,

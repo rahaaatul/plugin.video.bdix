@@ -9,6 +9,7 @@ import json
 import xbmc
 
 from resources.lib.core.http import HttpClient
+from resources.lib.core.logger import log
 
 # Approximate seconds per month (30 days)
 _CONFIG_CACHE_SECONDS = 30 * 24 * 3600
@@ -35,7 +36,7 @@ class _BaseClient:
     def _get(self, url, params=None, headers=None):
         ok, body, error = self.http.get(url, params=params, headers=headers, timeout=15)
         if not ok:
-            xbmc.log(
+            log(
                 f"BDIX metadata: API error fetching {url}: {error}",
                 xbmc.LOGERROR,
             )
@@ -43,7 +44,7 @@ class _BaseClient:
         try:
             return json.loads(body)
         except (ValueError, TypeError) as exc:
-            xbmc.log(
+            log(
                 f"BDIX metadata: JSON decode failed for {url}: {exc}",
                 xbmc.LOGERROR,
             )

@@ -21,13 +21,17 @@ try:
 except ImportError:
     xbmc = None
 
+from resources.lib.core.logger import AddonLogger, log
+from resources.lib.core.settings import is_connection_notifications_enabled
+
 
 class HttpClient:
     """Thin requests wrapper with optional rate-limiting."""
 
-    def __init__(self, delay: float = 0.0, user_agent: str | None = None):
+    def __init__(self, delay: float = 0.0, user_agent: str | None = None, addon=None):
         self.delay = delay
         self._last_request = 0.0
+        self.addon = addon
         self._default_headers = {
             "User-Agent": user_agent
             or "Mozilla/5.0 (X11; Linux x86_64) Kodi/21.0 Omega BDIX Add-on",
@@ -63,7 +67,7 @@ class HttpClient:
             separator = "&" if "?" in url else "?"
             url = url + separator + query
         if xbmc is not None:
-            xbmc.log(f"BDIX HTTP: GET {url}", xbmc.LOGDEBUG)
+            log(f"BDIX HTTP: GET {url}", xbmc.LOGDEBUG)
         if self._session is None:
             return False, "", "requests not available"
         try:
@@ -72,20 +76,25 @@ class HttpClient:
             )
             body = resp.text
             if xbmc is not None:
-                xbmc.log(f"BDIX HTTP: GET {url} -> {len(body)} bytes", xbmc.LOGDEBUG)
+                log(f"BDIX HTTP: GET {url} -> {len(body)} bytes", xbmc.LOGDEBUG)
             if resp.status_code >= 400:
                 return False, body, f"HTTP {resp.status_code}"
             return True, body, None
         except Exception as exc:
             if xbmc is not None:
-                xbmc.log(f"BDIX HTTP: GET {url} FAILED: {exc}", xbmc.LOGWARNING)
+                AddonLogger(addon=self.addon).log_and_notify(
+                    "Connection failed while fetching data.",
+                    technical_details="BDIX HTTP: GET {} FAILED: {}".format(url, exc),
+                    level=xbmc.LOGWARNING,
+                    notify=is_connection_notifications_enabled(self.addon),
+                )
             return False, "", str(exc)
 
     def head(self, url, timeout=None, headers=None):
         self._rate_limit()
         self._last_request = time.time()
         if xbmc is not None:
-            xbmc.log(f"BDIX HTTP: HEAD {url}", xbmc.LOGDEBUG)
+            log(f"BDIX HTTP: HEAD {url}", xbmc.LOGDEBUG)
         if self._session is None:
             return False, 0, "requests not available"
         try:
@@ -93,18 +102,23 @@ class HttpClient:
                 url, headers=headers or {}, timeout=timeout or 10
             )
             if xbmc is not None:
-                xbmc.log(f"BDIX HTTP: HEAD {url} -> {resp.status_code}", xbmc.LOGDEBUG)
+                log(f"BDIX HTTP: HEAD {url} -> {resp.status_code}", xbmc.LOGDEBUG)
             return True, resp.status_code, None
         except Exception as exc:
             if xbmc is not None:
-                xbmc.log(f"BDIX HTTP: HEAD {url} FAILED: {exc}", xbmc.LOGWARNING)
+                AddonLogger(addon=self.addon).log_and_notify(
+                    "Connection failed while checking resource.",
+                    technical_details="BDIX HTTP: HEAD {} FAILED: {}".format(url, exc),
+                    level=xbmc.LOGWARNING,
+                    notify=is_connection_notifications_enabled(self.addon),
+                )
             return False, 0, str(exc)
 
     def post(self, url, timeout=None, headers=None, json_data=None):
         self._rate_limit()
         self._last_request = time.time()
         if xbmc is not None:
-            xbmc.log(f"BDIX HTTP: POST {url}", xbmc.LOGDEBUG)
+            log(f"BDIX HTTP: POST {url}", xbmc.LOGDEBUG)
         if self._session is None:
             return False, "", "requests not available"
         try:
@@ -116,11 +130,16 @@ class HttpClient:
             )
             body = resp.text
             if xbmc is not None:
-                xbmc.log(f"BDIX HTTP: POST {url} -> {len(body)} bytes", xbmc.LOGDEBUG)
+                log(f"BDIX HTTP: POST {url} -> {len(body)} bytes", xbmc.LOGDEBUG)
             if resp.status_code >= 400:
                 return False, body, f"HTTP {resp.status_code}"
             return True, body, None
         except Exception as exc:
             if xbmc is not None:
-                xbmc.log(f"BDIX HTTP: POST {url} FAILED: {exc}", xbmc.LOGWARNING)
+                AddonLogger(addon=self.addon).log_and_notify(
+                    "Connection failed while sending data.",
+                    technical_details="BDIX HTTP: POST {} FAILED: {}".format(url, exc),
+                    level=xbmc.LOGWARNING,
+                    notify=is_connection_notifications_enabled(self.addon),
+                )
             return False, "", str(exc)

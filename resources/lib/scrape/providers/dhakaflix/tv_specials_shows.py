@@ -1,71 +1,45 @@
-"""DhakaFlix TV specials & shows provider (hybrid: show-style or awards-style)."""
-import re
-from urllib.parse import unquote, urlparse
+"""DhakaFlix TV specials & shows provider."""
 
-from resources.lib.scrape.providers.dhakaflix.awards import _year_from_name
+import re
+from urllib.parse import unquote
+
 from resources.lib.scrape.providers.dhakaflix.crawler import (
     H5aiCrawler,
-    _is_video,
     _iter_links,
-    _quality_from_path,
 )
 
-_YEAR_RE = re.compile(r"\((\d{4})\)", re.IGNORECASE)
+_YEAR_RE = re.compile(r"(19\d\d|20\d\d)")
+
+
+def _year_from_name(name):
+    match = _YEAR_RE.search(name or "")
+    return int(match.group(1)) if match else None
+
+
+def _clean_title(name):
+    name = re.sub(r"\s*\([^)]*\)", "", name or "")
+    name = re.sub(r"\s*(720p|1080p|2160p|480p|4k)\s*$", "", name, flags=re.IGNORECASE)
+    return name.strip() or (name or "").strip()
 
 
 class DhakaFlixTvSpecialsShowsPlugin(H5aiCrawler):
     def crawl(self, path=""):
         state = {"shows_crawled": 0}
         base_url = self.base_url + path
-        yield from self._crawl(base_url, state, 0, 0, set())
-
-    def _crawl(self, url, state, max_shows, max_seasons, visited):
-        if url in visited:
-            return
-        visited.add(url)
-        ok, html, _ = self._safe_get(url)
+        ok, html, _ = self._safe_get(base_url)
         if not ok:
             return
+        visited = set()
+        visited.add(self._normalise(base_url))
 
-        folders = [x for x in _iter_links(html, url, self.base_url) if x["is_folder"]]
-        videos = [x for x in _iter_links(html, url, self.base_url) if not x["is_folder"] and _is_video(x["display_name"])]
+        for link in _iter_links(html, base_url, self.base_url):
+            if not link["is_folder"]:
+                continue
+            last_seg = unquote(link["display_name"].rstrip("/").rsplit("/", 1)[-1])
+            show_info = {
+                "title": _clean_title(last_seg),
+                "year": _year_from_name(last_seg),
+            }
+            yield from self._crawl_show_folder(link["rel_path"], show_info, visited, 0, state)
 
-        last_seg = url.rstrip("/").rsplit("/", 1)[-1]
-        last_seg = unquote(last_seg)
-        year = _year_from_name(last_seg)
-        title = last_seg
-        title = _YEAR_RE.sub("", title).strip().rstrip(" -\u2013\u2014")
-        title = re.sub(r"\s*(720p|1080p|2160p|480p|4k)\s*$", "", title, flags=re.IGNORECASE).strip()
-        if not title:
-            title = last_seg
-
-        # If videos present and year found, treat as awards-style (year = season)
-        if videos and year is not None:
-            if max_shows and state["shows_crawled"] >= max_shows:
-                return
-            state["shows_crawled"] += 1
-            ep_counter = 0
-            for link in _iter_links(html, url, self.base_url):
-                if link["is_folder"] or not _is_video(link["display_name"]):
-                    continue
-                ep_counter += 1
-                absolute_url = self._normalise(link["absolute_url"])
-                rel = absolute_url.replace(self.base_url, "", 1)
-                yield {
-                    "type": "episode",
-                    "url": absolute_url,
-                    "quality": _quality_from_path(absolute_url),
-                    "server": urlparse(absolute_url).netloc,
-                    "path": rel,
-                    "show_title": title,
-                    "show_year": year,
-                    "season": year,
-                    "episode": ep_counter,
-                }
-            return
-
-        # Otherwise, recurse into child folders
-        for f in folders:
-            child_url = self._normalise(f["absolute_url"])
-            yield from self._crawl(child_url, state, max_shows, max_seasons, visited)
-
+    # Inherit _crawl_show_folder from H5aiCrawler

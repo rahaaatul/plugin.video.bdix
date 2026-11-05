@@ -176,7 +176,7 @@ def _run_indexing_with_progress(
             notify_info(notification_msg % stats)
 
     for err in stats.get("errors", []):
-        xbmc.log(f"BDIX indexing error: {err}", xbmc.LOGERROR)
+        log(f"BDIX indexing error: {err}", xbmc.LOGERROR)
 
     if on_complete:
         on_complete(stats)
@@ -237,7 +237,7 @@ def index(addon_handle, base_url):
             5000,
         )
         for err in stats.get("errors", []):
-            xbmc.log(f"BDIX indexing error: {err}", xbmc.LOGERROR)
+            log(f"BDIX indexing error: {err}", xbmc.LOGERROR)
         _mark_scrape_complete(stats)
         browse_movies(addon_handle, base_url)
         return
@@ -284,7 +284,7 @@ def should_index_on_start():
 
     Returns (should_index: bool, reason: str).
     """
-    index_on_start = get_setting("scrape_on_start") == "true"
+    index_on_start = get_setting("scrape_on_start") != "false"
     if not index_on_start:
         return False, "indexing disabled"
 
@@ -303,7 +303,7 @@ def should_index_on_start():
     last_index = get_setting("last_scrape") or ""
     due, reason = is_scrape_due(
         last_index,
-        ADDON.getSetting("scrape_interval_type") or "hours",
+        get_setting("scrape_interval_type", "hours") or "hours",
         get_setting_int("scrape_interval_value", 6),
     )
     return due, reason
@@ -416,7 +416,7 @@ def _run_background_index(addon_handle, base_url):
         shows_found = stats.get("shows_found", 0)
         episodes_stored = stats.get("episodes_stored", 0)
 
-        xbmc.log(
+        log(
             "BDIX: background indexing done: {} movies, {} shows, {} episodes".format(
                 movies_stored,
                 shows_found,
@@ -426,7 +426,7 @@ def _run_background_index(addon_handle, base_url):
         )
 
         for err in stats.get("errors", []):
-            xbmc.log(f"BDIX background indexing error: {err}", xbmc.LOGERROR)
+            log(f"BDIX background indexing error: {err}", xbmc.LOGERROR)
 
         if overlay is not None:
             overlay.close()
@@ -443,7 +443,7 @@ def _run_background_index(addon_handle, base_url):
         try:
             xbmc.executebuiltin("Container.Refresh")
         except OSError as exc:
-            xbmc.log(f"BDIX: Container.Refresh failed: {exc}", xbmc.LOGWARNING)
+            log(f"BDIX: Container.Refresh failed: {exc}", xbmc.LOGWARNING)
 
     thread = threading.Thread(target=thread_target, daemon=True)
     thread.start()
@@ -552,8 +552,8 @@ def browse_movies(addon_handle, base_url):
                 },
                 "themoviedb",
             )
-        if item.get("real_tmdb_id"):
-            infotag.setUniqueIDs({"tmdb": str(item["real_tmdb_id"])}, "tmdb")
+        if item.get("tmdb_id"):
+            infotag.setUniqueIDs({"tmdb": str(item["tmdb_id"])}, "tmdb")
         if item.get("uniqueids"):
             try:
                 uid = json.loads(item["uniqueids"])
@@ -570,8 +570,8 @@ def browse_movies(addon_handle, base_url):
 
         # Expose TMDB id so Kodi/TMDb Helper can match this item
         listitem.setProperty("tmdb_id", str(item.get("tmdb_id") or ""))
-        if item.get("real_tmdb_id"):
-            listitem.setProperty("UniqueID.tmdb", str(item["real_tmdb_id"]))
+        if item.get("tmdb_id"):
+            listitem.setProperty("UniqueID.tmdb", str(item["tmdb_id"]))
         if item.get("year"):
             listitem.setProperty("year", str(item["year"]))
         if item.get("mpaa"):
@@ -794,17 +794,18 @@ def browse_tvshows(addon_handle, base_url):
             infotag.setUserRating(round(show["rating"]))
         if show.get("vote_count") is not None:
             infotag.setTop250(0)
-        infotag.setRatings(
-            {
-                "themoviedb": (
-                    float(show["rating"] or 0),
-                    int(show.get("vote_count") or 0),
-                )
-            },
-            "themoviedb",
-        )
-        if show.get("real_tmdb_id"):
-            infotag.setUniqueIDs({"tmdb": str(show["real_tmdb_id"])}, "tmdb")
+        if show.get("rating") is not None:
+            infotag.setRatings(
+                {
+                    "themoviedb": (
+                        float(show["rating"] or 0),
+                        int(show.get("vote_count") or 0),
+                    )
+                },
+                "themoviedb",
+            )
+        if show.get("tmdb_id"):
+            infotag.setUniqueIDs({"tmdb": str(show["tmdb_id"])}, "tmdb")
         if show.get("uniqueids"):
             try:
                 uid = json.loads(show["uniqueids"])
@@ -820,9 +821,9 @@ def browse_tvshows(addon_handle, base_url):
             listitem.setArt(art)
 
         # Properties
-        listitem.setProperty("tmdb_id", str(show["tmdb_id"]))
-        if show.get("real_tmdb_id"):
-            listitem.setProperty("UniqueID.tmdb", str(show["real_tmdb_id"]))
+        listitem.setProperty("tmdb_id", str(show.get("tmdb_id") or ""))
+        if show.get("tmdb_id"):
+            listitem.setProperty("UniqueID.tmdb", str(show["tmdb_id"]))
         if show.get("year"):
             listitem.setProperty("year", str(show["year"]))
         if show.get("mpaa"):
@@ -1009,7 +1010,7 @@ def browse_episodes(addon_handle, base_url, show_tmdb_id_str, season_str):
             episode=str(ep_num),
         )
         listitem.setProperty("IsPlayable", "true")
-        listitem.setProperty("UniqueID.tmdb", str(show.get("real_tmdb_id") or ""))
+        listitem.setProperty("UniqueID.tmdb", str(show.get("tmdb_id") or ""))
 
         xbmcplugin.addDirectoryItem(
             handle=addon_handle,
@@ -1082,8 +1083,8 @@ def play_episode(addon_handle, show_tmdb_id_str, season_str, episode_str):
     if art:
         listitem.setArt(art)
 
-    if show and show.get("real_tmdb_id"):
-        infotag.setUniqueIDs({"tmdb": str(show["real_tmdb_id"])}, "tmdb")
+    if show and show.get("tmdb_id"):
+        infotag.setUniqueIDs({"tmdb": str(show["tmdb_id"])}, "tmdb")
 
     log("Playing episode S{:02d}E{:02d} from {}".format(season, episode, ep["url"]))
     xbmcplugin.setResolvedUrl(addon_handle, True, listitem)

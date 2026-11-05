@@ -7,6 +7,7 @@ reorganisation. No logic changes — pure structural split.
 
 import xbmc
 
+from resources.lib.core.logger import log
 from resources.lib.metadata.tmdb import TMDBClient
 from resources.lib.metadata.tvdb import TVDBClient
 
@@ -27,7 +28,7 @@ class MetadataClient:
         details = self.tmdb.get_movie_details(tmdb_id)
         if details:
             return details
-        xbmc.log(
+        log(
             f"BDIX metadata: TMDB details failed for {tmdb_id}, trying TVDB",
             xbmc.LOGDEBUG,
         )
@@ -38,7 +39,7 @@ class MetadataClient:
         result = self.tmdb.search_tvshow(title, year)
         if result:
             return result
-        xbmc.log(
+        log(
             f"BDIX metadata: TMDB TV search failed for {title}, trying TVDB",
             xbmc.LOGDEBUG,
         )
@@ -49,7 +50,7 @@ class MetadataClient:
         details = self.tmdb.get_tv_details(tvdb_id)
         if details:
             return details
-        xbmc.log(
+        log(
             f"BDIX metadata: TMDB TV details failed for {tvdb_id}, trying TVDB",
             xbmc.LOGDEBUG,
         )
@@ -60,7 +61,7 @@ class MetadataClient:
         details = self.tmdb.get_episode_details(tvdb_id, season, episode)
         if details:
             return details
-        xbmc.log(
+        log(
             f"BDIX metadata: TMDB episode lookup failed for {tvdb_id} S{season:02d}E{episode:02d}, trying TVDB",
             xbmc.LOGDEBUG,
         )

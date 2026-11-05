@@ -2,13 +2,13 @@ import xbmcgui
 
 
 def test_notify_noop_when_xbmcgui_none(monkeypatch):
-    import resources.lib.core.notify as n
+    import resources.lib.core.logger as n
     monkeypatch.setattr(n, "xbmcgui", None)
     n.notify("t", "m")  # no raise
 
 
 def test_notify_calls_dialog_notification(monkeypatch):
-    import resources.lib.core.notify as n
+    import resources.lib.core.logger as n
     calls = []
 
     class RecDialog:
@@ -22,7 +22,7 @@ def test_notify_calls_dialog_notification(monkeypatch):
 
 
 def test_notify_throttles(monkeypatch):
-    import resources.lib.core.notify as n
+    import resources.lib.core.logger as n
     n._throttle_cache.clear()
     calls = []
 
@@ -38,7 +38,7 @@ def test_notify_throttles(monkeypatch):
 
 
 def test_notify_error_uses_error_icon(monkeypatch):
-    import resources.lib.core.notify as n
+    import resources.lib.core.logger as n
     calls = []
 
     class RecDialog:
@@ -52,7 +52,7 @@ def test_notify_error_uses_error_icon(monkeypatch):
 
 
 def test_progress_overlay_create_update_close(monkeypatch):
-    import resources.lib.core.notify as n
+    import resources.lib.core.logger as n
     overlay = n.ProgressOverlay()
     monkeypatch.setattr(n, "xbmcgui", xbmcgui)
     overlay.create("BDIX", "starting")

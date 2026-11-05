@@ -274,7 +274,7 @@ class MovieDatabase(_BaseDB):
         limit_clause = ""
         if limit is not None:
             limit_clause = " LIMIT ?"
-            params.append(int(limit))
+            params.append(limit)
 
         cur = self.connection.cursor()
         cur.execute(

@@ -12,6 +12,7 @@ try:
 except ImportError:  # pragma: no cover - only outside Kodi
     xbmc = None
 
+
 try:
     import xbmcaddon
 except ImportError:  # pragma: no cover - only outside Kodi
@@ -20,7 +21,12 @@ except ImportError:  # pragma: no cover - only outside Kodi
 
 def _get_addon():
     """Lazily initialize and return the xbmcaddon.Addon instance."""
-    return xbmcaddon.Addon()
+    if xbmcaddon is None:
+        return None
+    try:
+        return xbmcaddon.Addon()
+    except Exception:
+        return None
 
 
 def is_debug_enabled(addon=None):
@@ -43,7 +49,7 @@ def get_setting(addon, key, default=None):
     try:
         val = addon.getSetting(key)
         return val if val else default
-    except OSError as exc:
+    except Exception as exc:
         if xbmc is not None:
             xbmc.log(
                 f"BDIX: get_setting failed for key '{key}': {exc}",
@@ -56,7 +62,7 @@ def get_setting_int(addon, key, default):
     """Read a numeric setting as int."""
     try:
         return int(addon.getSetting(key) or default)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, Exception):
         return default
 
 
@@ -90,7 +96,7 @@ def get_tmdb_api_key(addon=None):
             user_key = addon.getSetting("tmdb_api_key")
             if user_key:
                 return user_key
-        except OSError:
+        except Exception:
             pass
     return HIDDEN_TMDB_KEY
 
@@ -102,7 +108,7 @@ def get_tvdb_api_key(addon=None):
             user_key = addon.getSetting("tvdb_api_key")
             if user_key:
                 return user_key
-        except OSError:
+        except Exception:
             pass
     return HIDDEN_TVDB_KEY
 
@@ -114,7 +120,7 @@ def get_tvdb_api_pin(addon=None):
             user_pin = addon.getSetting("tvdb_api_pin")
             if user_pin:
                 return user_pin
-        except OSError:
+        except Exception:
             pass
     return HIDDEN_TVDB_PIN
 
@@ -126,7 +132,7 @@ def get_fanarttv_api_key(addon=None):
             user_key = addon.getSetting("fanarttv_api_key")
             if user_key:
                 return user_key
-        except OSError:
+        except Exception:
             pass
     return HIDDEN_FANARTTV_KEY
 
@@ -155,7 +161,7 @@ def _set_bool_setting(addon, key, value):
             return
     try:
         addon.setSetting(key, "true" if value else "false")
-    except OSError:
+    except Exception:
         pass
 
 
@@ -200,7 +206,7 @@ def get_scrape_notify_batch_size(addon=None):
             return 10
     try:
         return int(addon.getSetting("scrape_notify_batch_size") or 10)
-    except (TypeError, ValueError):
+    except Exception:
         return 10
 
 
@@ -218,3 +224,4 @@ def is_first_run_index_prompt_shown(addon=None):
 
 def mark_index_prompt_shown(addon, shown=True):
     _set_bool_setting(addon, "index_prompt_shown", shown)
+

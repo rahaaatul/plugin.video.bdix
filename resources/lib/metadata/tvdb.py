@@ -9,6 +9,7 @@ import json
 import time
 import xbmc
 
+from resources.lib.core.logger import log
 from resources.lib.metadata.base import _BaseClient
 
 TVDB_BASE_URL = "https://api4.thetvdb.com/v4"
@@ -45,7 +46,7 @@ class TVDBClient(_BaseClient):
                     timeout=15,
                 )
                 if not ok:
-                    xbmc.log(
+                    log(
                         f"BDIX metadata: TVDB login failed: {_error}",
                         xbmc.LOGERROR,
                     )
@@ -54,7 +55,7 @@ class TVDBClient(_BaseClient):
                 self._token = data["data"]["token"]
                 self._token_fetched_at = now
             except (ValueError, KeyError, TypeError) as exc:
-                xbmc.log(
+                log(
                     f"BDIX metadata: TVDB login parse failed: {exc}",
                     xbmc.LOGERROR,
                 )
@@ -74,7 +75,7 @@ class TVDBClient(_BaseClient):
             url, params=params, headers=self._get_auth_headers(), timeout=15
         )
         if not ok:
-            xbmc.log(
+            log(
                 f"BDIX metadata: TVDB API error fetching {url}: {error}",
                 xbmc.LOGERROR,
             )
@@ -82,7 +83,7 @@ class TVDBClient(_BaseClient):
         try:
             return json.loads(body)
         except (ValueError, TypeError) as exc:
-            xbmc.log(
+            log(
                 f"BDIX metadata: TVDB JSON decode failed for {url}: {exc}",
                 xbmc.LOGERROR,
             )
@@ -134,7 +135,7 @@ class TVDBClient(_BaseClient):
     def get_tv_details(self, tvdb_id):
         """Get full TV show details from TVDB."""
         if xbmc is not None:
-            xbmc.log(f"BDIX META: TVDB get_tv_details id={tvdb_id}", xbmc.LOGDEBUG)
+            log(f"BDIX META: TVDB get_tv_details id={tvdb_id}", xbmc.LOGDEBUG)
         response = self._get(TVDB_BASE_URL + f"/series/{tvdb_id}")
         if not response or response.get("error"):
             return None

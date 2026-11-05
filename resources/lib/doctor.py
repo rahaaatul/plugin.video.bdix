@@ -25,6 +25,7 @@ import xbmcvfs
 from pathlib import Path
 
 from resources.lib.core.http import HttpClient
+from resources.lib.core.logger import log
 from resources.lib.core.notify import notify_info
 from resources.lib.db.manager import DatabaseManager
 
@@ -74,7 +75,7 @@ def _url_exists(http_client, url, timeout=10):
         if ok:
             return True
     except (Exception, ValueError, OSError) as exc:
-        xbmc.log(
+        log(
             f"BDIX Doctor: _url_exists HEAD failed for {url}: {exc}",
             xbmc.LOGWARNING,
         )
@@ -83,7 +84,7 @@ def _url_exists(http_client, url, timeout=10):
         ok, _body, _err = http_client.get(url, timeout=timeout)
         return ok
     except (Exception, ValueError, OSError) as exc:
-        xbmc.log(
+        log(
             f"BDIX Doctor: _url_exists GET failed for {url}: {exc}",
             xbmc.LOGWARNING,
         )
@@ -156,7 +157,7 @@ class Doctor:
                 continue
 
             self.results["broken"] += 1
-            xbmc.log(
+            log(
                 f"BDIX Doctor: broken movie URL: {url}",
                 xbmc.LOGWARNING,
             )
@@ -173,7 +174,7 @@ class Doctor:
                         "new_url": new_url,
                     }
                 )
-                xbmc.log(
+                log(
                     f"BDIX Doctor: fixed movie URL: {url} -> {new_url}",
                     xbmc.LOGINFO,
                 )
@@ -198,7 +199,7 @@ class Doctor:
                 continue
 
             self.results["broken"] += 1
-            xbmc.log(
+            log(
                 "BDIX Doctor: broken TV URL: S{:02d}E{:02d} {}".format(
                     src["season"], src["episode"], url
                 ),
@@ -218,7 +219,7 @@ class Doctor:
                         "new_url": new_url,
                     }
                 )
-                xbmc.log(
+                log(
                     f"BDIX Doctor: fixed TV URL: {url} -> {new_url}",
                     xbmc.LOGINFO,
                 )
@@ -299,7 +300,7 @@ def run_doctor():
         results["unfixed"],
     )
     notify_info("BDIX Doctor", msg)
-    xbmc.log(f"BDIX Doctor results: {results}", xbmc.LOGINFO)
+    log(f"BDIX Doctor results: {results}", xbmc.LOGINFO)
 
 
 if __name__ == "__main__":

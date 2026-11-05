@@ -22,6 +22,7 @@ from resources.lib.core.schedule import (
     parse_interval_setting,
 )
 from resources.lib.core.settings import (
+    get_setting,
     is_first_run_index_prompt_shown,
     is_indexing_error_notifications_enabled,
     is_startup_notifications_enabled,
@@ -34,12 +35,12 @@ DB_PATH = xbmcvfs.translatePath("special://temp/plugin.video.bdix")
 
 
 def main():
-    auto_indexing = ADDON.getSetting("auto_scrape") == "true"
-    index_on_start = ADDON.getSetting("scrape_on_start") == "true"
+    auto_indexing = get_setting(ADDON, "auto_scrape", "") != "false"
+    index_on_start = get_setting(ADDON, "scrape_on_start", "") != "false"
 
     interval_type, interval_value = parse_interval_setting(
-        ADDON.getSetting("scrape_interval_type") or "hours",
-        ADDON.getSetting("scrape_interval_value") or 6,
+        get_setting(ADDON, "scrape_interval_type", "hours") or "hours",
+        get_setting(ADDON, "scrape_interval_value", 6) or 6,
     )
     interval_seconds = interval_to_seconds(interval_type, interval_value)
 
@@ -47,7 +48,7 @@ def main():
     # Wait for the user to answer the first-run prompt before indexing
     # automatically — otherwise a fresh install indexes before the user
     # has opened the addon and answered the prompt.
-    last_index = ADDON.getSetting("last_scrape") or ""
+    last_index = get_setting(ADDON, "last_scrape", "") or ""
     if index_on_start and not last_index and is_first_run_index_prompt_shown(ADDON):
         log("BDIX service: first start, running initial indexing", addon=ADDON)
         try:
@@ -71,7 +72,7 @@ def main():
             continue
 
         due, reason = is_scrape_due(
-            ADDON.getSetting("last_scrape") or "",
+            get_setting(ADDON, "last_scrape", "") or "",
             interval_type,
             interval_value,
         )

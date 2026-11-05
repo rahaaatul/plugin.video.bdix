@@ -8,6 +8,7 @@ reorganisation. No logic changes — pure structural split.
 import time
 import xbmc
 
+from resources.lib.core.logger import log
 from resources.lib.metadata.base import _CONFIG_CACHE_SECONDS, _BaseClient
 
 TMDB_BASE_URL = "https://api.themoviedb.org/3"
@@ -47,7 +48,7 @@ class TMDBClient(_BaseClient):
                 else:
                     self._image_base = TMDB_IMAGE_BASE
             except (Exception, ValueError, OSError) as exc:
-                xbmc.log(
+                log(
                     f"BDIX metadata: TMDB config fetch failed: {exc}",
                     xbmc.LOGWARNING,
                 )
@@ -70,7 +71,7 @@ class TMDBClient(_BaseClient):
     def search_movie(self, title, year=None):
         """Search TMDB for a movie by title and optional year."""
         if xbmc is not None:
-            xbmc.log(
+            log(
                 f"BDIX META: TMDB search_movie title={title} year={year}",
                 xbmc.LOGDEBUG,
             )
@@ -106,7 +107,7 @@ class TMDBClient(_BaseClient):
     def get_movie_details(self, tmdb_id):
         """Get full movie details from TMDB."""
         if xbmc is not None:
-            xbmc.log(f"BDIX META: TMDB get_movie_details id={tmdb_id}", xbmc.LOGDEBUG)
+            log(f"BDIX META: TMDB get_movie_details id={tmdb_id}", xbmc.LOGDEBUG)
         params = {
             "append_to_response": "trailers,images,releases,credits,keywords",
             "api_key": self.api_key,

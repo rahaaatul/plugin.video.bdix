@@ -16,6 +16,8 @@ try:
 except ImportError:
     xbmc = None
 
+from resources.lib.core.logger import log
+
 # 4-digit year, 1900-2099
 _YEAR_RE = re.compile(r"\b(19\d\d|20\d\d)\b")
 
@@ -75,7 +77,7 @@ def _clean_token(tok):
 
 def match_filename(filename, path_year=None):
     if xbmc is not None:
-        xbmc.log(f"BDIX MATCHER: matching {filename}", xbmc.LOGDEBUG)
+        log(f"BDIX MATCHER: matching {filename}", xbmc.LOGDEBUG)
     """
     Extract (title, year, confidence) from a video filename.
 

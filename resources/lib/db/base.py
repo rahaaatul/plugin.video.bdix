@@ -9,6 +9,8 @@ import sqlite3
 import xbmc
 from pathlib import Path
 
+from resources.lib.core.logger import log
+
 # Quality rank: higher number = better quality.  Unknown qualities sort last.
 QUALITY_RANK = {
     "2160p": 4,
@@ -34,7 +36,7 @@ class _BaseDB:
             self.connection.execute("PRAGMA journal_mode=WAL")
             self.connection.execute("PRAGMA busy_timeout=30000")
         except sqlite3.OperationalError as exc:
-            xbmc.log(
+            log(
                 f"BDIX DB: unable to open {path}, falling back to in-memory: {exc}",
                 xbmc.LOGWARNING,
             )

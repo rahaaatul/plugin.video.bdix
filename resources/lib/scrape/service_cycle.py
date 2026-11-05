@@ -6,7 +6,10 @@ import time
 import xbmc
 
 from resources.lib.core.http import HttpClient
-from resources.lib.core.settings import get_setting_int
+import traceback
+
+from resources.lib.core.logger import AddonLogger, log
+from resources.lib.core.settings import get_setting_int, is_indexing_error_notifications_enabled
 from resources.lib.db.manager import DatabaseManager
 from resources.lib.scrape.pipelines.universal_pipeline import run_universal_pipeline
 
@@ -27,17 +30,22 @@ def run_indexing_cycle(addon, db_path):
         )
         if isinstance(result, dict):
             stats.update(result)
-        xbmc.log(
+        log(
             "BDIX service: indexed {} servers".format(
                 stats.get("servers_scraped", 0)
             ),
             xbmc.LOGDEBUG,
         )
         for err in (stats.get("errors") or []):
-            xbmc.log(f"BDIX service: {err}", xbmc.LOGERROR)
+            log(f"BDIX service: {err}", xbmc.LOGERROR)
     except Exception as exc:
         stats.setdefault("errors", []).append(str(exc))
-        xbmc.log("BDIX service: indexing failed: {}".format(exc), xbmc.LOGERROR)
+        AddonLogger(addon=addon).log_and_notify(
+            "Background indexing failed.",
+            technical_details=traceback.format_exc(),
+            level=xbmc.LOGERROR,
+            notify=is_indexing_error_notifications_enabled(addon),
+        )
     finally:
         db.close_all()
     scrape_complete = not stats.get("errors")

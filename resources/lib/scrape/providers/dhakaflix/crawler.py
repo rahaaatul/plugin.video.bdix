@@ -127,6 +127,54 @@ class H5aiCrawler(BaseScraperPlugin):
         """H5ai plugin handles any h5ai server URL."""
         return True
 
+    def crawl_flat_movies(self, start_url, visited=None):
+        """Recursively crawl a flat movie layout, yielding video item dicts.
+
+        Used by providers whose content is organised as arbitrary nesting of
+        folders ending in per-movie folders containing video files.
+        """
+        if visited is None:
+            visited = set()
+        if start_url in visited:
+            return
+        visited.add(start_url)
+
+        ok, html, _error = self._safe_get(start_url)
+        if not ok:
+            return
+
+        links = list(_iter_links(html, start_url, self.base_url))
+        folders = [link for link in links if link["is_folder"]]
+        direct_videos = [
+            link for link in links
+            if not link["is_folder"] and _is_video(link["display_name"])
+        ]
+
+        if direct_videos:
+            last_seg = unquote(start_url.rstrip("/").rsplit("/", 1)[-1])
+            folder_year = _extract_year_from_folder(last_seg)
+            for link in links:
+                if link["is_folder"] or not _is_video(link["display_name"]):
+                    continue
+                absolute_url = self._normalise(link["absolute_url"])
+                rel = absolute_url.replace(self.base_url, "", 1)
+                year = folder_year
+                if year is None:
+                    year = _extract_year_from_folder(link["display_name"])
+                yield {
+                    "type": "video",
+                    "url": absolute_url,
+                    "quality": _quality_from_path(absolute_url),
+                    "server": urlparse(absolute_url).netloc,
+                    "path": rel,
+                    "year": year,
+                }
+            return
+
+        for folder in folders:
+            child_url = self._normalise(folder["absolute_url"])
+            yield from self.crawl_flat_movies(child_url, visited)
+
     # ------------------------------------------------------------------
     # Movies
     # ------------------------------------------------------------------

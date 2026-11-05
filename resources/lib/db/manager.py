@@ -15,6 +15,7 @@ import xbmc
 import xbmcvfs
 from pathlib import Path
 
+from resources.lib.core.logger import log
 from resources.lib.db.movies import MovieDatabase
 from resources.lib.db.shows import ShowDatabase
 
@@ -53,7 +54,7 @@ class DatabaseManager:
             try:
                 Path(d).mkdir(parents=True, exist_ok=True)
             except OSError as exc:
-                xbmc.log(
+                log(
                     f"BDIX DBManager: could not create dir {d}: {exc}",
                     xbmc.LOGWARNING,
                 )
@@ -79,7 +80,7 @@ class DatabaseManager:
                         except ValueError:
                             pass
         except OSError as exc:
-            xbmc.log(
+            log(
                 f"BDIX DBManager: could not scan movies dir {self.movies_dir}: {exc}",
                 xbmc.LOGWARNING,
             )
@@ -94,7 +95,7 @@ class DatabaseManager:
                         except ValueError:
                             pass
         except OSError as exc:
-            xbmc.log(
+            log(
                 f"BDIX DBManager: could not scan shows dir {self.shows_dir}: {exc}",
                 xbmc.LOGWARNING,
             )
@@ -128,7 +129,7 @@ class DatabaseManager:
             try:
                 db.close()
             except sqlite3.Error as exc:
-                xbmc.log(
+                log(
                     f"BDIX DBManager: close movie db failed: {exc}",
                     xbmc.LOGWARNING,
                 )
@@ -137,7 +138,7 @@ class DatabaseManager:
             try:
                 db.close()
             except sqlite3.Error as exc:
-                xbmc.log(
+                log(
                     f"BDIX DBManager: close show db failed: {exc}",
                     xbmc.LOGWARNING,
                 )
@@ -163,7 +164,7 @@ class DatabaseManager:
                 db = self.get_movie_db(y)
                 results.extend(db.list_movies(title=title, year=year, limit=limit))
             except sqlite3.Error as exc:
-                xbmc.log(
+                log(
                     f"BDIX DBManager: list_movies failed for year {y}: {exc}",
                     xbmc.LOGWARNING,
                 )
@@ -182,7 +183,7 @@ class DatabaseManager:
                 if result is not None:
                     return result
             except sqlite3.Error as exc:
-                xbmc.log(
+                log(
                     f"BDIX DBManager: get_movie failed for year {year}: {exc}",
                     xbmc.LOGWARNING,
                 )
@@ -230,7 +231,7 @@ class DatabaseManager:
                 db = self.get_movie_db(year)
                 results.extend(db.get_all_movie_sources())
             except sqlite3.Error as exc:
-                xbmc.log(
+                log(
                     f"BDIX DBManager: get_all_movie_sources failed for year {year}: {exc}",
                     xbmc.LOGWARNING,
                 )
@@ -246,7 +247,7 @@ class DatabaseManager:
                 db = self.get_movie_db(year)
                 results.extend(db.get_sources_for_movie(movie_id))
             except sqlite3.Error as exc:
-                xbmc.log(
+                log(
                     f"BDIX DBManager: get_sources_for_movie failed for year {year}: {exc}",
                     xbmc.LOGWARNING,
                 )
@@ -262,7 +263,7 @@ class DatabaseManager:
                 db = self.get_movie_db(year)
                 results.extend(db.get_sources_by_url(url))
             except sqlite3.Error as exc:
-                xbmc.log(
+                log(
                     f"BDIX DBManager: get_sources_by_url failed for year {year}: {exc}",
                     xbmc.LOGWARNING,
                 )
@@ -278,7 +279,7 @@ class DatabaseManager:
                 db = self.get_movie_db(year)
                 total += db.update_source_url(old_url, new_url)
             except sqlite3.Error as exc:
-                xbmc.log(
+                log(
                     f"BDIX DBManager: update_movie_source_url failed for year {year}: {exc}",
                     xbmc.LOGWARNING,
                 )
@@ -296,7 +297,7 @@ class DatabaseManager:
                 db = self.get_show_db(year)
                 results.extend(db.list_tvshows())
             except sqlite3.Error as exc:
-                xbmc.log(
+                log(
                     f"BDIX DBManager: list_tvshows failed for year {year}: {exc}",
                     xbmc.LOGWARNING,
                 )
@@ -313,7 +314,7 @@ class DatabaseManager:
                 if result is not None:
                     return result
             except sqlite3.Error as exc:
-                xbmc.log(
+                log(
                     f"BDIX DBManager: get_tvshow failed for year {year}: {exc}",
                     xbmc.LOGWARNING,
                 )
@@ -337,7 +338,7 @@ class DatabaseManager:
                 db = self.get_show_db(year)
                 results.extend(db.list_seasons(show_id))
             except sqlite3.Error as exc:
-                xbmc.log(
+                log(
                     f"BDIX DBManager: list_seasons failed for year {year}: {exc}",
                     xbmc.LOGWARNING,
                 )
@@ -359,7 +360,7 @@ class DatabaseManager:
                 db = self.get_show_db(year)
                 results.extend(db.list_episodes(show_id, season))
             except sqlite3.Error as exc:
-                xbmc.log(
+                log(
                     f"BDIX DBManager: list_episodes failed for year {year}: {exc}",
                     xbmc.LOGWARNING,
                 )
@@ -387,7 +388,7 @@ class DatabaseManager:
                 if result is not None:
                     return result
             except sqlite3.Error as exc:
-                xbmc.log(
+                log(
                     f"BDIX DBManager: get_episode({show_id}/{season}/{episode}) failed for year {year}: {exc}",
                     xbmc.LOGWARNING,
                 )
@@ -403,7 +404,7 @@ class DatabaseManager:
                 db = self.get_show_db(year)
                 results.extend(db.get_all_tv_sources())
             except sqlite3.Error as exc:
-                xbmc.log(
+                log(
                     f"BDIX DBManager: get_all_tv_sources failed for year {year}: {exc}",
                     xbmc.LOGWARNING,
                 )
@@ -419,7 +420,7 @@ class DatabaseManager:
                 db = self.get_show_db(year)
                 total += db.update_source_url(old_url, new_url)
             except sqlite3.Error as exc:
-                xbmc.log(
+                log(
                     f"BDIX DBManager: update_tv_source_url failed for year {year}: {exc}",
                     xbmc.LOGWARNING,
                 )
