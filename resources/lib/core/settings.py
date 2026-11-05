@@ -237,18 +237,18 @@ def get_scrape_notify_batch_size(addon=None):
         return 10
 
 
-def get_crawl_concurrency(addon=None):
+def get_parallel_servers(addon=None):
     """Return number of servers to crawl in parallel (1-4)."""
     if addon is None:
         return 2
-    return get_setting_int(addon, "crawl_concurrency", 2)
+    return get_setting_int(addon, "parallel_servers", 2)
 
 
-def get_metadata_concurrency(addon=None):
+def get_parallel_metadata(addon=None):
     """Return number of metadata lookups to run in parallel (1-10)."""
     if addon is None:
         return 4
-    return get_setting_int(addon, "metadata_concurrency", 4)
+    return get_setting_int(addon, "parallel_metadata", 4)
 
 
 def get_notification_cooldown(addon=None):

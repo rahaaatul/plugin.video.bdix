@@ -27,8 +27,8 @@ def test_yes_prompt_enables_indexing(monkeypatch):
 
     assert result is True
     assert called["flag"] is True
-    assert addon.ADDON.getSetting("auto_scrape") == "true"
-    assert addon.ADDON.getSetting("scrape_on_start") == "true"
+    assert addon.ADDON.getSetting("auto_index") == "true"
+    assert addon.ADDON.getSetting("index_on_start") == "true"
     assert addon.ADDON.getSetting("index_prompt_shown") == "true"
 
 
@@ -41,16 +41,16 @@ def test_no_prompt_disables_indexing(monkeypatch):
 
     assert result is False
     assert called["flag"] is True
-    assert addon.ADDON.getSetting("auto_scrape") == "false"
-    assert addon.ADDON.getSetting("scrape_on_start") == "false"
+    assert addon.ADDON.getSetting("auto_index") == "false"
+    assert addon.ADDON.getSetting("index_on_start") == "false"
     assert addon.ADDON.getSetting("index_prompt_shown") == "true"
 
 
 def test_prompt_is_sticky(monkeypatch):
     addon.ADDON._settings = {
         "index_prompt_shown": "true",
-        "auto_scrape": "false",
-        "scrape_on_start": "false",
+        "auto_index": "false",
+        "index_on_start": "false",
     }
 
     class BoomDialog:
@@ -61,7 +61,7 @@ def test_prompt_is_sticky(monkeypatch):
 
     result = addon.maybe_prompt_indexing(1, "base")
     assert result is True
-    assert addon.ADDON.getSetting("auto_scrape") == "false"
+    assert addon.ADDON.getSetting("auto_index") == "false"
 
 
 def test_browse_movies_anidb_uniqueid_priority(monkeypatch, tmp_path):
@@ -156,7 +156,7 @@ def test_browse_movies_anidb_uniqueid_priority(monkeypatch, tmp_path):
     monkeypatch.setattr(addon.xbmcplugin, "endOfDirectory", MockPlugin().endOfDirectory)
 
     # Disable auto-indexing
-    addon.ADDON._settings = {"scrape_on_start": "false"}
+    addon.ADDON._settings = {"index_on_start": "false"}
     monkeypatch.setattr(addon, "get_database", lambda: db)
 
     addon.browse_movies(1, "plugin://plugin.video.bdix/")

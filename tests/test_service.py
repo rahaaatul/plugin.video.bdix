@@ -46,8 +46,8 @@ def test_initial_indexing_notifies():
     calls, orig_dialog = _capture_dialog_notifications()
     try:
         service.ADDON._settings = {
-            "auto_scrape": "true",
-            "scrape_on_start": "true",
+            "auto_index": "true",
+            "index_on_start": "true",
             "startup_notifications": "true",
             "indexing_error_notifications": "true",
             "index_prompt_shown": "true",
@@ -78,8 +78,8 @@ def test_initial_indexing_failure_notifies():
     calls, orig_dialog = _capture_dialog_notifications()
     try:
         service.ADDON._settings = {
-            "auto_scrape": "true",
-            "scrape_on_start": "true",
+            "auto_index": "true",
+            "index_on_start": "true",
             "startup_notifications": "true",
             "indexing_error_notifications": "true",
             "index_prompt_shown": "true",

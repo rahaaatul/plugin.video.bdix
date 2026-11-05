@@ -9,7 +9,7 @@ import xbmc
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 from resources.lib.core.extract import _extract_path_year
-from resources.lib.core.settings import get_crawl_concurrency, get_metadata_concurrency
+from resources.lib.core.settings import get_parallel_metadata, get_parallel_servers
 from resources.lib.core.telemetry import log, log_exception
 from resources.lib.metadata.tmdb import TMDBClient
 from resources.lib.metadata.updater import update_movie_metadata, update_show_metadata
@@ -79,8 +79,8 @@ def run_universal_pipeline(
     seen_seasons_lock = threading.Lock()
     stats_lock = threading.Lock()
 
-    crawl_concurrency = get_crawl_concurrency(addon)
-    metadata_concurrency = get_metadata_concurrency(addon)
+    parallel_servers = get_parallel_servers(addon)
+    parallel_metadata = get_parallel_metadata(addon)
 
     # Build plugin-server pairs: each plugin processes only its own server.
     plugin_server_pairs = []
@@ -254,17 +254,17 @@ def run_universal_pipeline(
     # ------------------------------------------------------------------
     # Start consumers (metadata workers) first, so metadata processing
     # begins as soon as the first items are enqueued (pipelined).
-    # Crawl servers in parallel using crawl_concurrency — each server
+    # Crawl servers in parallel using parallel_servers — each server
     # pushes items into the shared queue as they are found.
     # ------------------------------------------------------------------
     consumers = []
-    for _ in range(max(1, metadata_concurrency)):
+    for _ in range(max(1, parallel_metadata)):
         t = threading.Thread(target=metadata_worker, daemon=True)
         t.start()
         consumers.append(t)
 
-    if crawl_concurrency > 1 and len(plugin_server_pairs) > 1:
-        with ThreadPoolExecutor(max_workers=crawl_concurrency) as executor:
+    if parallel_servers > 1 and len(plugin_server_pairs) > 1:
+        with ThreadPoolExecutor(max_workers=parallel_servers) as executor:
             futures = {
                 executor.submit(crawl_one_server, pc, su): (pc, su)
                 for pc, su in plugin_server_pairs

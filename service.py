@@ -40,12 +40,12 @@ def main(monitor: Any | None = None, indexing_cycle_fn: Any | None = None) -> No
     if indexing_cycle_fn is None:
         indexing_cycle_fn = run_indexing_cycle
 
-    auto_indexing = get_setting(ADDON, "auto_scrape", "") != "false"
-    index_on_start = get_setting(ADDON, "scrape_on_start", "") != "false"
+    auto_indexing = get_setting(ADDON, "auto_index", "") != "false"
+    index_on_start = get_setting(ADDON, "index_on_start", "") != "false"
 
     interval_type, interval_value = parse_interval_setting(
-        get_setting(ADDON, "scrape_interval_type", "hours") or "hours",
-        get_setting(ADDON, "scrape_interval_value", 6) or 6,
+        get_setting(ADDON, "index_interval_type", "hours") or "hours",
+        get_setting(ADDON, "index_interval_value", 6) or 6,
     )
     interval_seconds = interval_to_seconds(interval_type, interval_value)
 

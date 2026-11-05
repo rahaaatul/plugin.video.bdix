@@ -232,7 +232,7 @@ def index(addon_handle, base_url):
     scrape completes before the script exits.
     """
     log(f"index() called: base_url={base_url}")
-    limit = get_setting_int("scrape_limit", 0)
+    limit = get_setting_int("max_entries_per_server", 0)
 
     servers = get_servers()
     http_client = HttpClient(delay=get_setting_int("request_delay", 0))
@@ -322,7 +322,7 @@ def should_index_on_start():
 
     Returns (should_index: bool, reason: str).
     """
-    index_on_start = get_setting("scrape_on_start") != "false"
+    index_on_start = get_setting("index_on_start") != "false"
     if not index_on_start:
         return False, "indexing disabled"
 
@@ -341,8 +341,8 @@ def should_index_on_start():
     last_index = get_setting("last_scrape") or ""
     due, reason = is_scrape_due(
         last_index,
-        get_setting("scrape_interval_type", "hours") or "hours",
-        get_setting_int("scrape_interval_value", 6),
+        get_setting("index_interval_type", "hours") or "hours",
+        get_setting_int("index_interval_value", 6),
     )
     return due, reason
 
@@ -353,7 +353,7 @@ def _run_background_index(addon_handle, base_url):
     Frequency-aware notifications per user settings.
     """
     log("_run_background_index(): starting background indexing")
-    limit = get_setting_int("scrape_limit", 0)
+    limit = get_setting_int("max_entries_per_server", 0)
 
     monitor = xbmc.Monitor()
 
@@ -508,12 +508,12 @@ def maybe_prompt_indexing(addon_handle, base_url):
     mark_index_prompt_shown(ADDON, True)
 
     if choice:
-        ADDON.setSetting("auto_scrape", "true")
-        ADDON.setSetting("scrape_on_start", "true")
+        ADDON.setSetting("auto_index", "true")
+        ADDON.setSetting("index_on_start", "true")
         return True
 
-    ADDON.setSetting("auto_scrape", "false")
-    ADDON.setSetting("scrape_on_start", "false")
+    ADDON.setSetting("auto_index", "false")
+    ADDON.setSetting("index_on_start", "false")
     return False
 
 

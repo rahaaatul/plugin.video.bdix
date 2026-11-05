@@ -21,7 +21,7 @@ from resources.lib.scrape.pipelines.universal_pipeline import run_universal_pipe
 
 
 def run_indexing_cycle(addon, db_path):
-    limit = get_setting_int(addon, "scrape_limit", 0)
+    limit = get_setting_int(addon, "max_entries_per_server", 0)
 
     http_client = HttpClient()
     db = DatabaseManager(db_path)
