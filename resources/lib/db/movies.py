@@ -42,6 +42,10 @@ class MovieDatabase(_BaseDB):
                 collection     TEXT,
                 cast           TEXT,
                 uniqueids      TEXT,
+                anime          INTEGER DEFAULT 0,
+                anidb_id       TEXT,
+                anilist_id     TEXT,
+                mal_id         TEXT,
                 updated        TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )
             """
@@ -53,6 +57,10 @@ class MovieDatabase(_BaseDB):
             "ALTER TABLE movies ADD COLUMN id INTEGER",
             "ALTER TABLE movies ADD COLUMN tmdb_id INTEGER",
             "ALTER TABLE movies ADD COLUMN tvdb_id INTEGER",
+            "ALTER TABLE movies ADD COLUMN anime INTEGER DEFAULT 0",
+            "ALTER TABLE movies ADD COLUMN anidb_id TEXT",
+            "ALTER TABLE movies ADD COLUMN anilist_id TEXT",
+            "ALTER TABLE movies ADD COLUMN mal_id TEXT",
         ):
             try:
                 cur.execute(col_def)
@@ -125,6 +133,10 @@ class MovieDatabase(_BaseDB):
         collection=None,
         cast=None,
         uniqueids=None,
+        anime=None,
+        anidb_id=None,
+        anilist_id=None,
+        mal_id=None,
     ):
         cur = self.connection.cursor()
         columns = []
@@ -157,6 +169,10 @@ class MovieDatabase(_BaseDB):
         _add("collection", collection)
         _add("cast", cast)
         _add("uniqueids", uniqueids)
+        _add("anime", anime)
+        _add("anidb_id", anidb_id)
+        _add("anilist_id", anilist_id)
+        _add("mal_id", mal_id)
         _add("updated", "CURRENT_TIMESTAMP")
 
         existing_id = None
@@ -226,12 +242,12 @@ class MovieDatabase(_BaseDB):
             SELECT m.id, m.tmdb_id, m.tvdb_id, m.title, m.original_title, m.year,
                    m.poster, m.poster_url, m.backdrop_url, m.plot, m.tagline, m.rating,
                    m.vote_count, m.genres, m.studio, m.country, m.runtime, m.premiered,
-                   m.mpaa, m.trailer, m.artwork, m.collection,
-                   m."cast", m.uniqueids,
-                   (SELECT s.url FROM sources s WHERE s.movie_id = m.id
-                    ORDER BY s.rank DESC, s.id ASC LIMIT 1) AS source_url,
-                   (SELECT s.quality FROM sources s WHERE s.movie_id = m.id
-                    ORDER BY s.rank DESC, s.id ASC LIMIT 1) AS source_quality
+                    m.mpaa, m.trailer, m.artwork, m.collection,
+                    m."cast", m.uniqueids, m.anime, m.anidb_id, m.anilist_id, m.mal_id,
+                    (SELECT s.url FROM sources s WHERE s.movie_id = m.id
+                     ORDER BY s.rank DESC, s.id ASC LIMIT 1) AS source_url,
+                    (SELECT s.quality FROM sources s WHERE s.movie_id = m.id
+                     ORDER BY s.rank DESC, s.id ASC LIMIT 1) AS source_quality
             FROM movies m WHERE m.{lookup_column}=?
             """,
             (lookup_value,),
@@ -282,12 +298,12 @@ class MovieDatabase(_BaseDB):
             SELECT m.id, m.tmdb_id, m.tvdb_id, m.title, m.original_title, m.year,
                    m.poster, m.poster_url, m.backdrop_url, m.plot, m.tagline, m.rating,
                    m.vote_count, m.genres, m.studio, m.country, m.runtime, m.premiered,
-                   m.mpaa, m.trailer, m.artwork, m.collection,
-                   m."cast", m.uniqueids,
-                   (SELECT s.url FROM sources s WHERE s.movie_id = m.id
-                    ORDER BY s.rank DESC, s.id ASC LIMIT 1) AS source_url,
-                   (SELECT s.quality FROM sources s WHERE s.movie_id = m.id
-                    ORDER BY s.rank DESC, s.id ASC LIMIT 1) AS source_quality
+                    m.mpaa, m.trailer, m.artwork, m.collection,
+                    m."cast", m.uniqueids, m.anime, m.anidb_id, m.anilist_id, m.mal_id,
+                    (SELECT s.url FROM sources s WHERE s.movie_id = m.id
+                     ORDER BY s.rank DESC, s.id ASC LIMIT 1) AS source_url,
+                    (SELECT s.quality FROM sources s WHERE s.movie_id = m.id
+                     ORDER BY s.rank DESC, s.id ASC LIMIT 1) AS source_quality
             FROM movies m
             """
             + where_clause

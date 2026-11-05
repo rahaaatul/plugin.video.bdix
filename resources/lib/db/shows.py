@@ -42,6 +42,10 @@ class ShowDatabase(_BaseDB):
                 cast           TEXT,
                 uniqueids      TEXT,
                 seasons_count  INTEGER,
+                anime          INTEGER DEFAULT 0,
+                anidb_id       TEXT,
+                anilist_id     TEXT,
+                mal_id         TEXT,
                 updated        TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )
             """
@@ -51,6 +55,10 @@ class ShowDatabase(_BaseDB):
             "ALTER TABLE tvshows ADD COLUMN id INTEGER",
             "ALTER TABLE tvshows ADD COLUMN tmdb_id INTEGER",
             "ALTER TABLE tvshows ADD COLUMN tvdb_id INTEGER",
+            "ALTER TABLE tvshows ADD COLUMN anime INTEGER DEFAULT 0",
+            "ALTER TABLE tvshows ADD COLUMN anidb_id TEXT",
+            "ALTER TABLE tvshows ADD COLUMN anilist_id TEXT",
+            "ALTER TABLE tvshows ADD COLUMN mal_id TEXT",
         ):
             try:
                 cur.execute(col_def)
@@ -131,6 +139,10 @@ class ShowDatabase(_BaseDB):
         cast=None,
         uniqueids=None,
         seasons_count=None,
+        anime=None,
+        anidb_id=None,
+        anilist_id=None,
+        mal_id=None,
     ):
         cur = self.connection.cursor()
         columns = []
@@ -163,6 +175,10 @@ class ShowDatabase(_BaseDB):
         _add("cast", cast)
         _add("uniqueids", uniqueids)
         _add("seasons_count", seasons_count)
+        _add("anime", anime)
+        _add("anidb_id", anidb_id)
+        _add("anilist_id", anilist_id)
+        _add("mal_id", mal_id)
         _add("updated", "CURRENT_TIMESTAMP")
 
         existing_id = None
@@ -233,7 +249,7 @@ class ShowDatabase(_BaseDB):
                    poster, poster_url, backdrop_url, plot, tagline, rating,
                    vote_count, genres, studio, country, premiered,
                    mpaa, trailer, artwork, collection,
-                   "cast", uniqueids, seasons_count
+                   "cast", uniqueids, seasons_count, anime, anidb_id, anilist_id, mal_id
             FROM tvshows WHERE {lookup_column}=?
             """,
             (lookup_value,),
@@ -249,7 +265,7 @@ class ShowDatabase(_BaseDB):
                    poster, poster_url, backdrop_url, plot, tagline, rating,
                    vote_count, genres, studio, country, premiered,
                    mpaa, trailer, artwork, collection,
-                   "cast", uniqueids, seasons_count
+                   "cast", uniqueids, seasons_count, anime, anidb_id, anilist_id, mal_id
             FROM tvshows ORDER BY title
             """
         )

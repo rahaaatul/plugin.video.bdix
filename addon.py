@@ -580,6 +580,14 @@ def browse_movies(addon_handle, base_url):
             listitem.setProperty("UniqueID.tmdb", str(item["tmdb_id"]))
         if item.get("tvdb_id"):
             listitem.setProperty("UniqueID.tvdb", str(item["tvdb_id"]))
+        if item.get("anime"):
+            listitem.setProperty("anime", str(item["anime"]))
+        if item.get("anidb_id"):
+            listitem.setProperty("UniqueID.anidb", str(item["anidb_id"]))
+        if item.get("anilist_id"):
+            listitem.setProperty("UniqueID.anilist", str(item["anilist_id"]))
+        if item.get("mal_id"):
+            listitem.setProperty("UniqueID.mal", str(item["mal_id"]))
         if item.get("year"):
             listitem.setProperty("year", str(item["year"]))
         if item.get("mpaa"):
@@ -840,6 +848,14 @@ def browse_tvshows(addon_handle, base_url):
             listitem.setProperty("UniqueID.tmdb", str(show["tmdb_id"]))
         if show.get("tvdb_id"):
             listitem.setProperty("UniqueID.tvdb", str(show["tvdb_id"]))
+        if show.get("anime"):
+            listitem.setProperty("anime", str(show["anime"]))
+        if show.get("anidb_id"):
+            listitem.setProperty("UniqueID.anidb", str(show["anidb_id"]))
+        if show.get("anilist_id"):
+            listitem.setProperty("UniqueID.anilist", str(show["anilist_id"]))
+        if show.get("mal_id"):
+            listitem.setProperty("UniqueID.mal", str(show["mal_id"]))
         if show.get("year"):
             listitem.setProperty("year", str(show["year"]))
         if show.get("mpaa"):

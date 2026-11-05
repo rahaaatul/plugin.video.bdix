@@ -13,6 +13,35 @@ _MOVIE_CACHE = {}
 _SHOW_CACHE = {}
 
 
+def is_anime(genres, countries):
+    """Detect anime from genre list and country list.
+
+    Anime heuristic: genre contains "Animation"/"Anime" AND
+    origin country contains "JP"/"Japan".
+    """
+    if not genres and not countries:
+        return False
+
+    genre_text = ""
+    if isinstance(genres, list):
+        genre_text = ", ".join(str(g) for g in genres)
+    elif isinstance(genres, str):
+        genre_text = genres
+
+    country_text = ""
+    if isinstance(countries, list):
+        country_text = ", ".join(str(c) for c in countries)
+    elif isinstance(countries, str):
+        country_text = countries
+
+    combined = (genre_text + " " + country_text).lower()
+
+    has_animation = any(k in combined for k in ("animation", "anime"))
+    has_japan = any(k in combined for k in ("jp", "japan"))
+
+    return has_animation and has_japan
+
+
 def update_movie_metadata(item, http_client, tmdb_client=None, addon=None):
     """Return metadata dict for a movie item, or None if no title."""
     from urllib.parse import unquote, urlparse
@@ -64,6 +93,7 @@ def update_movie_metadata(item, http_client, tmdb_client=None, addon=None):
 
     tmdb_details = {}
     tvdb_search = {}
+    _anime = False
 
     def _fetch_tmdb():
         nonlocal tmdb_id, tmdb_details
@@ -103,9 +133,11 @@ def update_movie_metadata(item, http_client, tmdb_client=None, addon=None):
     tagline = tmdb_details.get("tagline") or ""
     rating = tmdb_details.get("rating")
     vote_count = tmdb_details.get("vote_count")
+    tmdb_genres = tmdb_details.get("genres", [])
+    tmdb_country = tmdb_details.get("country", [])
     genres = (
-        ", ".join(tmdb_details.get("genres", []))
-        if tmdb_details.get("genres")
+        ", ".join(tmdb_genres)
+        if tmdb_genres
         else None
     )
     studio = (
@@ -114,8 +146,8 @@ def update_movie_metadata(item, http_client, tmdb_client=None, addon=None):
         else None
     )
     country = (
-        ", ".join(tmdb_details.get("country", []))
-        if tmdb_details.get("country")
+        ", ".join(tmdb_country)
+        if tmdb_country
         else None
     )
     runtime = tmdb_details.get("runtime")
@@ -160,11 +192,25 @@ def update_movie_metadata(item, http_client, tmdb_client=None, addon=None):
     if not title and tvdb_search.get("name"):
         title = tvdb_search["name"]
 
+    # Anime detection: genre contains Animation/Anime AND country contains JP/Japan
+    anime_genres = tmdb_genres if tmdb_genres else (
+        tvdb_search.get("genres", []) if isinstance(tvdb_search.get("genres"), list) else []
+    )
+    anime_countries = tmdb_country if tmdb_country else (
+        [tvdb_search.get("country")] if tvdb_search.get("country") else []
+    )
+    _anime = is_anime(anime_genres, anime_countries)
+    if _anime and genres and "Anime" not in genres:
+        genres = genres + ", Anime"
+    elif _anime and not genres:
+        genres = "Anime"
+
     _result = {
         "title": title,
         "year": year,
         "tmdb_id": tmdb_id,
         "tvdb_id": tvdb_id,
+        "anime": 1 if _anime else 0,
         "poster_url": poster_url,
         "backdrop_url": backdrop_url,
         "plot": plot,
@@ -182,10 +228,20 @@ def update_movie_metadata(item, http_client, tmdb_client=None, addon=None):
         "collection": collection,
         "cast": cast,
         "uniqueids": uniqueids,
+        "anidb_id": None,
+        "anilist_id": None,
+        "mal_id": None,
     }
     if title and cache_key is not None:
         _MOVIE_CACHE[cache_key] = _result
     return _result
+
+
+def _is_show_anime(show_details):
+    """Detect anime from TVDB show details dict."""
+    if not show_details:
+        return False
+    return is_anime(show_details.get("genres", []), show_details.get("country", []))
 
 
 def update_show_metadata(item, http_client, meta_client=None, addon=None):
@@ -207,16 +263,30 @@ def update_show_metadata(item, http_client, meta_client=None, addon=None):
     try:
         search = meta.search_tvshow(show_title, year=show_year)
         if search:
-            # TVDB v4 search returns id as "series-NNNNN" or "movie-NNNNN";
-            # also expose tvdb_id field when available.
-            raw_id = search.get("tvdb_id") or search.get("id")
-            if raw_id:
+            # TMDB search returns id/tmdb_id directly; TVDB search returns
+            # id as "series-NNNNN" plus a tvdb_id field.
+            tmdb_id = search.get("tmdb_id")
+            tvdb_id_raw = search.get("tvdb_id")
+            if tvdb_id_raw is not None:
                 try:
-                    tvdb_id = int(str(raw_id).replace("series-", "").replace("movie-", ""))
+                    tvdb_id = int(tvdb_id_raw)
                 except (ValueError, TypeError):
                     tvdb_id = None
-            tmdb_id = search.get("tmdb_id")
-            # TMDB has no TV search; map tvdb_id → tmdb_id via TMDB Find endpoint
+            else:
+                raw_id = search.get("id")
+                if raw_id:
+                    raw_str = str(raw_id)
+                    if raw_str.startswith("series-"):
+                        try:
+                            tvdb_id = int(raw_str.replace("series-", ""))
+                        except (ValueError, TypeError):
+                            tvdb_id = None
+                    elif tmdb_id is None:
+                        try:
+                            tvdb_id = int(raw_str)
+                        except (ValueError, TypeError):
+                            tvdb_id = None
+            # TMDB find endpoint: map tvdb_id → tmdb_id when we only have tvdb_id
             if tvdb_id is not None and tmdb_id is None:
                 try:
                     find_result = meta.find_tmdb_id(tvdb_id, external_source="tvdb_id")
@@ -224,8 +294,13 @@ def update_show_metadata(item, http_client, meta_client=None, addon=None):
                         tmdb_id = find_result.get("tmdb_id")
                 except Exception:
                     pass
-            if tvdb_id is not None:
-                show_details = meta.get_tv_details(tvdb_id)
+            if tmdb_id is not None or tvdb_id is not None:
+                show_details = meta.get_tv_details(tmdb_id=tmdb_id, tvdb_id=tvdb_id)
+                if show_details and _is_show_anime(show_details):
+                    sd_genres = show_details.get("genres", [])
+                    if "Anime" not in sd_genres:
+                        sd_genres.append("Anime")
+                        show_details["genres"] = sd_genres
     except Exception:
         pass
 
@@ -240,9 +315,11 @@ def update_show_metadata(item, http_client, meta_client=None, addon=None):
     ep_air_date = None
     ep_uniqueids = None
 
-    if tvdb_id is not None and season is not None and episode is not None:
+    if season is not None and episode is not None:
         try:
-            ep_details = meta.get_episode_details(tvdb_id, season, episode)
+            ep_details = meta.get_episode_details(
+                tmdb_id=tmdb_id, tvdb_id=tvdb_id, season=season, episode=episode
+            )
             if ep_details:
                 ep_poster_url = ep_details.get("poster_url", "") or ""
                 ep_plot = ep_details.get("plot", "") or ""
@@ -265,6 +342,10 @@ def update_show_metadata(item, http_client, meta_client=None, addon=None):
         "episode": episode,
         "tvdb_id": tvdb_id,
         "tmdb_id": tmdb_id,
+        "anime": 1 if _is_show_anime(show_details) else 0,
+        "anidb_id": None,
+        "anilist_id": None,
+        "mal_id": None,
         "show_details": show_details,
         "ep_title": ep_title,
         "ep_plot": ep_plot,

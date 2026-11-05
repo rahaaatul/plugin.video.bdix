@@ -49,27 +49,144 @@ class MetadataClient:
         """Map an external ID to a TMDB ID via TMDB's Find endpoint."""
         return self.tmdb.find(external_id, external_source=external_source)
 
-    def get_tv_details(self, tvdb_id):
-        """Get TV show details from TMDB, fall back to TVDB."""
-        details = self.tmdb.get_tv_details(tvdb_id)
-        if details:
-            return details
-        log(
-            f"BDIX metadata: TMDB TV details failed for {tvdb_id}, trying TVDB",
-            xbmc.LOGDEBUG,
-        )
-        return self.tvdb.get_tv_details(tvdb_id)
+    def get_tv_details(self, tmdb_id=None, tvdb_id=None):
+        """Get TV show details from TMDB (primary) with TVDB gap-fill fallback.
 
-    def get_episode_details(self, tvdb_id, season, episode):
-        """Get episode details from TMDB, fall back to TVDB."""
-        details = self.tmdb.get_episode_details(tvdb_id, season, episode)
-        if details:
-            return details
-        log(
-            f"BDIX metadata: TMDB episode lookup failed for {tvdb_id} S{season:02d}E{episode:02d}, trying TVDB",
-            xbmc.LOGDEBUG,
-        )
-        return self.tvdb.get_episode_details(tvdb_id, season, episode)
+        Accepts either tmdb_id or tvdb_id. TMDB path uses tmdb_id;
+        TVDB fills any missing fields (e.g. missing tvdb_id, poster, rating,
+        genres) or acts as full fallback when TMDB returns nothing.
+        """
+        details = None
+        if tmdb_id is not None:
+            details = self.tmdb.get_tv_details(tmdb_id)
+            if details:
+                # TMDB succeeded; fill any missing fields from TVDB
+                if tvdb_id is not None:
+                    try:
+                        tvdb_details = self.tvdb.get_tv_details(tvdb_id)
+                        if tvdb_details:
+                            details = self._merge_tv_details(details, tvdb_details)
+                    except Exception:
+                        pass
+                return details
+            log(
+                f"BDIX metadata: TMDB TV details failed for tmdb_id={tmdb_id}, trying TVDB",
+                xbmc.LOGDEBUG,
+            )
+        if tvdb_id is not None:
+            return self.tvdb.get_tv_details(tvdb_id)
+        return None
+
+    @staticmethod
+    def _merge_tv_details(primary, fallback):
+        """Merge fallback dict into primary, filling empty/missing fields.
+
+        primary (TMDB) takes precedence; fallback (TVDB) only fills
+        fields that are None, empty string, empty list, or empty dict.
+        """
+        merged = dict(primary)
+
+        # Scalar string fields
+        for field in (
+            "poster_url",
+            "backdrop_url",
+            "plot",
+            "tagline",
+            "mpaa",
+            "trailer",
+        ):
+            if not merged.get(field) and fallback.get(field):
+                merged[field] = fallback[field]
+
+        # Numeric fields
+        for field in ("rating", "vote_count", "runtime", "seasons_count"):
+            if merged.get(field) is None and fallback.get(field) is not None:
+                merged[field] = fallback[field]
+
+        # Year / premiered
+        if not merged.get("year") and fallback.get("year"):
+            merged["year"] = fallback["year"]
+        if not merged.get("premiered") and fallback.get("premiered"):
+            merged["premiered"] = fallback["premiered"]
+
+        # List fields
+        for field in ("genres", "studio", "country", "cast", "networks", "keywords"):
+            if not merged.get(field) and fallback.get(field):
+                merged[field] = fallback[field]
+
+        # tvdb_id gap-fill
+        if not merged.get("tvdb_id") and fallback.get("tvdb_id"):
+            merged["tvdb_id"] = fallback["tvdb_id"]
+
+        # uniqueids merge
+        if not merged.get("uniqueids") and fallback.get("uniqueids"):
+            merged["uniqueids"] = fallback["uniqueids"]
+        elif merged.get("uniqueids") and fallback.get("uniqueids"):
+            merged_ids = dict(merged["uniqueids"])
+            for k, v in fallback["uniqueids"].items():
+                if not merged_ids.get(k):
+                    merged_ids[k] = v
+            merged["uniqueids"] = merged_ids
+
+        # artwork merge
+        if not merged.get("artwork") and fallback.get("artwork"):
+            merged["artwork"] = fallback["artwork"]
+        elif merged.get("artwork") and fallback.get("artwork"):
+            merged_art = dict(merged["artwork"])
+            for k, v in fallback["artwork"].items():
+                if not merged_art.get(k):
+                    merged_art[k] = v
+            merged["artwork"] = merged_art
+
+        # collection
+        if not merged.get("collection") and fallback.get("collection"):
+            merged["collection"] = fallback["collection"]
+
+        return merged
+
+    def get_episode_details(self, tmdb_id=None, tvdb_id=None, season=None, episode=None):
+        """Get episode details from TMDB (primary) with TVDB gap-fill fallback.
+
+        Accepts either tmdb_id or tvdb_id for the show, plus season/episode.
+        """
+        details = None
+        if tmdb_id is not None and season is not None and episode is not None:
+            details = self.tmdb.get_episode_details(tmdb_id, season, episode)
+            if details:
+                # TMDB succeeded; fill any missing fields from TVDB
+                if tvdb_id is not None:
+                    try:
+                        tvdb_details = self.tvdb.get_episode_details(
+                            tvdb_id, season, episode
+                        )
+                        if tvdb_details:
+                            details = self._merge_episode_details(details, tvdb_details)
+                    except Exception:
+                        pass
+                return details
+            log(
+                f"BDIX metadata: TMDB episode lookup failed for tmdb_id={tmdb_id} S{season:02d}E{episode:02d}, trying TVDB",
+                xbmc.LOGDEBUG,
+            )
+        if tvdb_id is not None and season is not None and episode is not None:
+            return self.tvdb.get_episode_details(tvdb_id, season, episode)
+        return None
+
+    @staticmethod
+    def _merge_episode_details(primary, fallback):
+        """Merge fallback episode dict into primary, filling empty fields."""
+        merged = dict(primary)
+        for field in ("name", "overview", "air_date", "runtime", "still_path", "still_url"):
+            if not merged.get(field) and fallback.get(field):
+                merged[field] = fallback[field]
+        for field in ("vote_average", "vote_count"):
+            if merged.get(field) is None and fallback.get(field) is not None:
+                merged[field] = fallback[field]
+        if not merged.get("episode_type") and fallback.get("episode_type"):
+            merged["episode_type"] = fallback["episode_type"]
+        if not merged.get("uniqueids") and fallback.get("uniqueids"):
+            merged["uniqueids"] = fallback["uniqueids"]
+        return merged
 
 
 # Convenience function for one-off lookups
@@ -94,10 +211,12 @@ def lookup_tvshow(title, year=None, language="en"):
     real_id = result.get("id")
     if not real_id:
         return result
-    return client.get_tv_details(real_id)
+    return client.get_tv_details(tmdb_id=real_id)
 
 
-def lookup_episode(tvdb_id, season, episode, language="en"):
+def lookup_episode(tvdb_id=None, tmdb_id=None, season=None, episode=None, language="en"):
     """Look up an episode. Returns metadata dict or None."""
     client = MetadataClient(language)
-    return client.get_episode_details(tvdb_id, season, episode)
+    return client.get_episode_details(
+        tmdb_id=tmdb_id, tvdb_id=tvdb_id, season=season, episode=episode
+    )

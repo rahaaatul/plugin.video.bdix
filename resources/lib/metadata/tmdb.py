@@ -272,49 +272,204 @@ class TMDBClient(_BaseClient):
 
         return artwork
 
-    # --- TV API stubs (TMDB is movie-primary; MetadataClient falls back to TVDB) ---
+    # --- TV API (TMDB has full TV support; TVDB is the fallback) ---
 
     def search_tvshow(self, title, year=None):
-        """TMDB has no TV search. Returns None so MetadataClient falls back to TVDB."""
-        return None
+        """Search TMDB for a TV show by title and optional year."""
+        params = {
+            "api_key": self.api_key,
+            "query": title,
+        }
+        if year:
+            params["first_air_date_year"] = str(year)
 
-    def find(self, external_id, external_source="tvdb_id"):
-        """Use TMDB Find endpoint to map an external ID to a TMDB ID.
-
-        Args:
-            external_id: The external ID (e.g. "83322" for tvdb_id).
-            external_source: The source type — "tvdb_id", "imdb_id", etc.
-
-        Returns:
-            dict with "tmdb_id" and optionally "tvdb_id", "name", etc., or None.
-        """
-        response = self._get(
-            TMDB_BASE_URL + f"/find/{external_id}",
-            params={"api_key": self.api_key, "external_source": external_source},
-        )
+        response = self._get(TMDB_BASE_URL + "/search/tv", params=params)
         if not response:
             return None
 
-        # Prefer TV results, fall back to movie results
-        results = response.get("tv_results") or response.get("movie_results") or []
+        results = response.get("results", [])
         if not results:
             return None
 
         r = results[0]
         return {
-            "tmdb_id": r.get("id"),
-            "tvdb_id": external_id if external_source == "tvdb_id" else None,
-            "imdb_id": r.get("external_ids", {}).get("imdb_id"),
-            "name": r.get("name") or r.get("title"),
-            "original_name": r.get("original_name") or r.get("original_title"),
-            "first_air_date": r.get("first_air_date") or r.get("release_date"),
-            "media_type": r.get("media_type"),
+            "id": r["id"],
+            "tmdb_id": r["id"],
+            "name": r.get("name"),
+            "original_name": r.get("original_name"),
+            "first_air_date": r.get("first_air_date"),
+            "year": (
+                int(r["first_air_date"][:4])
+                if r.get("first_air_date")
+                else year
+            ),
+            "overview": r.get("overview", "") or "",
+            "poster_path": r.get("poster_path"),
+            "backdrop_path": r.get("backdrop_path"),
+            "vote_average": r.get("vote_average"),
+            "vote_count": r.get("vote_count"),
+            "genre_ids": r.get("genre_ids", []),
+            "origin_country": r.get("origin_country", []),
+            "original_language": r.get("original_language"),
+            "popularity": r.get("popularity"),
+            "media_type": "tv",
         }
 
-    def get_tv_details(self, tvdb_id):
-        """TMDB has no TV details. Returns None so MetadataClient falls back to TVDB."""
-        return None
+    def get_tv_details(self, tmdb_id):
+        """Get TV show details from TMDB.
 
-    def get_episode_details(self, tvdb_id, season, episode):
-        """TMDB has no episode details. Returns None so MetadataClient falls back to TVDB."""
-        return None
+        Returns a dict compatible with the unified MetadataClient contract:
+        title, original_title, year, poster_url, backdrop_url, plot, tagline,
+        rating, vote_count, genres (list), studio (list), country (list),
+        premiered, mpaa, trailer, artwork (dict), collection (dict or None),
+        cast (list), uniqueids (dict), seasons_count.
+        """
+        response = self._get(
+            TMDB_BASE_URL + f"/tv/{tmdb_id}",
+            params={
+                "api_key": self.api_key,
+                "append_to_response": "external_ids,images,aggregate_credits,keywords,content_ratings",
+            },
+        )
+        if not response or not response.get("id"):
+            return None
+
+        first_air_date = response.get("first_air_date") or ""
+        year = int(first_air_date[:4]) if first_air_date else None
+
+        genres = [g.get("name", "") for g in response.get("genres", [])]
+        studios = [c.get("name", "") for c in response.get("production_companies", [])]
+        countries = [c for c in response.get("origin_country", [])]
+
+        uniqueids = response.get("external_ids", {}) or {}
+        if uniqueids.get("tvdb_id"):
+            try:
+                uniqueids["tvdb"] = str(int(uniqueids["tvdb_id"]))
+            except (ValueError, TypeError):
+                uniqueids["tvdb"] = uniqueids["tvdb_id"]
+
+        images = response.get("images", {}) or {}
+        poster_paths = images.get("posters", []) or []
+        backdrop_paths = images.get("backdrops", []) or []
+
+        artwork = {}
+        if poster_paths:
+            artwork["poster"] = TMDB_IMAGE_BASE + TMDB_POSTER_SIZE + poster_paths[0].get("file_path", "")
+        if backdrop_paths:
+            artwork["backdrop"] = TMDB_IMAGE_BASE + TMDB_BACKDROP_SIZE + backdrop_paths[0].get("file_path", "")
+        if response.get("poster_path"):
+            artwork.setdefault("poster", TMDB_IMAGE_BASE + TMDB_POSTER_SIZE + response["poster_path"])
+        if response.get("backdrop_path"):
+            artwork.setdefault("backdrop", TMDB_IMAGE_BASE + TMDB_BACKDROP_SIZE + response["backdrop_path"])
+
+        # MPAA / content rating from content_ratings
+        mpaa = ""
+        content_ratings = response.get("content_ratings", {}) or {}
+        for result in content_ratings.get("results", []):
+            if result.get("iso_3166_1") in ("US", "GB", "CA", "AU"):
+                mpaa = result.get("rating", "")
+                break
+
+        cast = []
+        for actor in (response.get("aggregate_credits", {}) or {}).get("cast", []):
+            cast.append(
+                {
+                    "name": actor.get("name", ""),
+                    "role": actor.get("role", ""),
+                    "thumbnail": (
+                        TMDB_IMAGE_BASE + TMDB_POSTER_SIZE + actor.get("profile_path")
+                        if actor.get("profile_path")
+                        else ""
+                    ),
+                    "order": actor.get("order", 0),
+                }
+            )
+
+        return {
+            "id": response["id"],
+            "tmdb_id": response["id"],
+            "tvdb_id": uniqueids.get("tvdb_id"),
+            "title": response.get("name", ""),
+            "original_title": response.get("original_name", ""),
+            "year": year,
+            "plot": response.get("overview", "") or "",
+            "tagline": response.get("tagline", "") or "",
+            "studio": studios,
+            "genres": genres,
+            "country": countries,
+            "rating": response.get("vote_average"),
+            "vote_count": response.get("vote_count"),
+            "poster_path": response.get("poster_path", "") or "",
+            "backdrop_path": response.get("backdrop_path", "") or "",
+            "poster_url": (
+                TMDB_IMAGE_BASE + TMDB_POSTER_SIZE + response["poster_path"]
+                if response.get("poster_path")
+                else ""
+            ),
+            "backdrop_url": (
+                TMDB_IMAGE_BASE + TMDB_BACKDROP_SIZE + response["backdrop_path"]
+                if response.get("backdrop_path")
+                else ""
+            ),
+            "runtime": (
+                response.get("episode_run_time", [None])[0]
+                if response.get("episode_run_time")
+                else None
+            ),
+            "premiered": first_air_date,
+            "mpaa": mpaa,
+            "trailer": "",
+            "artwork": artwork,
+            "collection": None,
+            "cast": cast,
+            "uniqueids": uniqueids,
+            "seasons_count": response.get("number_of_seasons"),
+            "mediatype": "tvshow",
+            "source": "tmdb",
+            "type": response.get("type"),
+            "status": response.get("status"),
+            "original_language": response.get("original_language"),
+            "in_production": response.get("in_production"),
+            "languages": response.get("spoken_languages", []),
+            "networks": [n.get("name", "") for n in response.get("networks", [])],
+            "keywords": [k.get("name", "") for k in (response.get("keywords", {}) or {}).get("results", [])],
+        }
+
+    def get_episode_details(self, tmdb_id, season, episode):
+        """Get episode details from TMDB.
+
+        Returns a dict with episode_number, season_number, name, overview,
+        air_date, runtime, vote_average, vote_count, still_path, crew,
+        guest_stars, episode_type, production_code, show_id.
+        """
+        response = self._get(
+            TMDB_BASE_URL + f"/tv/{tmdb_id}/season/{season}/episode/{episode}",
+            params={"api_key": self.api_key},
+        )
+        if not response:
+            return None
+
+        still_path = response.get("still_path")
+        return {
+            "id": response.get("id"),
+            "episode_number": response.get("episode_number"),
+            "season_number": response.get("season_number"),
+            "name": response.get("name", "") or "",
+            "overview": response.get("overview", "") or "",
+            "air_date": response.get("air_date"),
+            "runtime": response.get("runtime"),
+            "vote_average": response.get("vote_average"),
+            "vote_count": response.get("vote_count"),
+            "still_path": still_path,
+            "still_url": (
+                TMDB_IMAGE_BASE + TMDB_POSTER_SIZE + still_path
+                if still_path
+                else ""
+            ),
+            "episode_type": response.get("episode_type"),
+            "production_code": response.get("production_code"),
+            "show_id": response.get("show_id"),
+            "crew": response.get("crew", []),
+            "guest_stars": response.get("guest_stars", []),
+            "tmdb_id": response.get("id"),
+        }

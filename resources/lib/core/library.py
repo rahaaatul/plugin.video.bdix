@@ -121,6 +121,10 @@ def movie_to_item(movie: dict) -> dict:
     return {
         "tmdb_id": movie.get("tmdb_id"),
         "tvdb_id": movie.get("tvdb_id"),
+        "anime": movie.get("anime"),
+        "anidb_id": movie.get("anidb_id"),
+        "anilist_id": movie.get("anilist_id"),
+        "mal_id": movie.get("mal_id"),
         "title": movie.get("title") or "",
         "original_title": movie.get("original_title") or "",
         "year": movie.get("year"),

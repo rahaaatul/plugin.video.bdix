@@ -226,6 +226,10 @@ def run_universal_pipeline(
                                 if show_details.get("uniqueids")
                                 else None,
                                 seasons_count=show_details.get("seasons_count"),
+                                anime=show_meta["anime"],
+                                anidb_id=show_meta["anidb_id"],
+                                anilist_id=show_meta["anilist_id"],
+                                mal_id=show_meta["mal_id"],
                             )
                             seen_shows[show_title] = {
                                 "tvdb_id": tvdb_id,
@@ -341,6 +345,10 @@ def run_universal_pipeline(
                         collection=meta["collection"],
                         cast=meta["cast"],
                         uniqueids=meta["uniqueids"],
+                        anime=meta["anime"],
+                        anidb_id=meta["anidb_id"],
+                        anilist_id=meta["anilist_id"],
+                        mal_id=meta["mal_id"],
                     )
                     stats["movies_stored"] += 1
 
