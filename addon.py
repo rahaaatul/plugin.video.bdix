@@ -552,8 +552,13 @@ def browse_movies(addon_handle, base_url):
                 },
                 "themoviedb",
             )
-        if item.get("tmdb_id"):
-            infotag.setUniqueIDs({"tmdb": str(item["tmdb_id"])}, "tmdb")
+        if item.get("tmdb_id") or item.get("tvdb_id"):
+            ids = {}
+            if item.get("tmdb_id"):
+                ids["tmdb"] = str(item["tmdb_id"])
+            if item.get("tvdb_id"):
+                ids["tvdb"] = str(item["tvdb_id"])
+            infotag.setUniqueIDs(ids, "tmdb")
         if item.get("uniqueids"):
             try:
                 uid = json.loads(item["uniqueids"])
@@ -568,10 +573,13 @@ def browse_movies(addon_handle, base_url):
         if art:
             listitem.setArt(art)
 
-        # Expose TMDB id so Kodi/TMDb Helper can match this item
+        # Expose TMDB/TVDB ids so Kodi/TMDb Helper can match this item
         listitem.setProperty("tmdb_id", str(item.get("tmdb_id") or ""))
+        listitem.setProperty("tvdb_id", str(item.get("tvdb_id") or ""))
         if item.get("tmdb_id"):
             listitem.setProperty("UniqueID.tmdb", str(item["tmdb_id"]))
+        if item.get("tvdb_id"):
+            listitem.setProperty("UniqueID.tvdb", str(item["tvdb_id"]))
         if item.get("year"):
             listitem.setProperty("year", str(item["year"]))
         if item.get("mpaa"):
@@ -804,8 +812,13 @@ def browse_tvshows(addon_handle, base_url):
                 },
                 "themoviedb",
             )
-        if show.get("tmdb_id"):
-            infotag.setUniqueIDs({"tmdb": str(show["tmdb_id"])}, "tmdb")
+        if show.get("tmdb_id") or show.get("tvdb_id"):
+            ids = {}
+            if show.get("tmdb_id"):
+                ids["tmdb"] = str(show["tmdb_id"])
+            if show.get("tvdb_id"):
+                ids["tvdb"] = str(show["tvdb_id"])
+            infotag.setUniqueIDs(ids, "tmdb")
         if show.get("uniqueids"):
             try:
                 uid = json.loads(show["uniqueids"])
@@ -822,8 +835,11 @@ def browse_tvshows(addon_handle, base_url):
 
         # Properties
         listitem.setProperty("tmdb_id", str(show.get("tmdb_id") or ""))
+        listitem.setProperty("tvdb_id", str(show.get("tvdb_id") or ""))
         if show.get("tmdb_id"):
             listitem.setProperty("UniqueID.tmdb", str(show["tmdb_id"]))
+        if show.get("tvdb_id"):
+            listitem.setProperty("UniqueID.tvdb", str(show["tvdb_id"]))
         if show.get("year"):
             listitem.setProperty("year", str(show["year"]))
         if show.get("mpaa"):

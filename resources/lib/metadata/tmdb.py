@@ -109,7 +109,7 @@ class TMDBClient(_BaseClient):
         if xbmc is not None:
             log(f"BDIX META: TMDB get_movie_details id={tmdb_id}", xbmc.LOGDEBUG)
         params = {
-            "append_to_response": "trailers,images,releases,credits,keywords",
+            "append_to_response": "trailers,images,releases,credits,keywords,external_ids",
             "api_key": self.api_key,
         }
         if self.language:
@@ -144,6 +144,14 @@ class TMDBClient(_BaseClient):
         if response.get("imdb_id"):
             uniqueids["imdb"] = response["imdb_id"]
 
+        external_ids = response.get("external_ids") or {}
+        tvdb_id = external_ids.get("tvdb_id")
+        if tvdb_id is not None:
+            try:
+                tvdb_id = int(tvdb_id)
+            except (ValueError, TypeError):
+                tvdb_id = None
+
         rating = float(response.get("vote_average") or 0)
 
         # MPAA certification from releases
@@ -176,6 +184,7 @@ class TMDBClient(_BaseClient):
 
         return {
             "id": response["id"],
+            "tvdb_id": tvdb_id,
             "title": response.get("title", ""),
             "original_title": response.get("original_title", ""),
             "year": year,
@@ -268,6 +277,39 @@ class TMDBClient(_BaseClient):
     def search_tvshow(self, title, year=None):
         """TMDB has no TV search. Returns None so MetadataClient falls back to TVDB."""
         return None
+
+    def find(self, external_id, external_source="tvdb_id"):
+        """Use TMDB Find endpoint to map an external ID to a TMDB ID.
+
+        Args:
+            external_id: The external ID (e.g. "83322" for tvdb_id).
+            external_source: The source type — "tvdb_id", "imdb_id", etc.
+
+        Returns:
+            dict with "tmdb_id" and optionally "tvdb_id", "name", etc., or None.
+        """
+        response = self._get(
+            TMDB_BASE_URL + f"/find/{external_id}",
+            params={"api_key": self.api_key, "external_source": external_source},
+        )
+        if not response:
+            return None
+
+        # Prefer TV results, fall back to movie results
+        results = response.get("tv_results") or response.get("movie_results") or []
+        if not results:
+            return None
+
+        r = results[0]
+        return {
+            "tmdb_id": r.get("id"),
+            "tvdb_id": external_id if external_source == "tvdb_id" else None,
+            "imdb_id": r.get("external_ids", {}).get("imdb_id"),
+            "name": r.get("name") or r.get("title"),
+            "original_name": r.get("original_name") or r.get("original_title"),
+            "first_air_date": r.get("first_air_date") or r.get("release_date"),
+            "media_type": r.get("media_type"),
+        }
 
     def get_tv_details(self, tvdb_id):
         """TMDB has no TV details. Returns None so MetadataClient falls back to TVDB."""

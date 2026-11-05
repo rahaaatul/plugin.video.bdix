@@ -45,6 +45,10 @@ class MetadataClient:
         )
         return self.tvdb.search_tvshow(title, year)
 
+    def find_tmdb_id(self, external_id, external_source="tvdb_id"):
+        """Map an external ID to a TMDB ID via TMDB's Find endpoint."""
+        return self.tmdb.find(external_id, external_source=external_source)
+
     def get_tv_details(self, tvdb_id):
         """Get TV show details from TMDB, fall back to TVDB."""
         details = self.tmdb.get_tv_details(tvdb_id)

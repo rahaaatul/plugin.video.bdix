@@ -319,7 +319,7 @@ def run_universal_pipeline(
 
                     movie_row_id = db.upsert_movie(
                         tmdb_id=meta["tmdb_id"],
-                        tvdb_id=None,
+                        tvdb_id=meta["tvdb_id"],
                         title=title,
                         original_title=None,
                         year=year,

@@ -1,10 +1,12 @@
 """Metadata updaters for movies and shows."""
 
 import json
+from concurrent.futures import ThreadPoolExecutor
 
 from resources.lib.core.extract import _extract_path_year
 from resources.lib.core.matcher import match_filename
 from resources.lib.metadata.tmdb import TMDBClient
+from resources.lib.metadata.tvdb import TVDBClient
 from resources.lib.metadata.unified import MetadataClient
 
 _MOVIE_CACHE = {}
@@ -35,17 +37,13 @@ def update_movie_metadata(item, http_client, tmdb_client=None, addon=None):
         cache_key = (title, year, hash(_api_key))
         if cache_key in _MOVIE_CACHE:
             return _MOVIE_CACHE[cache_key]
-    if tmdb_client is None:
-        tmdb = TMDBClient(addon=addon)
-    else:
-        tmdb = tmdb_client
-
     if not title:
         return None
     if not year and path_year:
         year = path_year
 
     tmdb_id = None
+    tvdb_id = None
     poster_url = ""
     backdrop_url = ""
     plot = ""
@@ -64,52 +62,109 @@ def update_movie_metadata(item, http_client, tmdb_client=None, addon=None):
     artwork = None
     collection = None
 
-    try:
-        search = tmdb.search_movie(title, year=year)
-        if search:
-            tmdb_id = int(search["id"])
-            details = tmdb.get_movie_details(tmdb_id)
-            if details:
-                poster_url = details.get("poster_url", "") or ""
-                backdrop_url = details.get("backdrop_url", "") or ""
-                plot = details.get("plot", "") or ""
-                tagline = details.get("tagline", "") or ""
-                rating = details.get("rating")
-                vote_count = details.get("vote_count")
-                genres = ", ".join(details.get("genres", []))
-                studio = ", ".join(details.get("studio", []))
-                country = ", ".join(details.get("country", []))
-                runtime = details.get("runtime")
-                premiered = details.get("premiered")
-                mpaa = details.get("mpaa") or ""
-                trailer = details.get("trailer") or ""
-                artwork = (
-                    json.dumps(details.get("artwork", {}))
-                    if details.get("artwork")
-                    else None
-                )
-                collection = (
-                    json.dumps(details.get("collection", {}))
-                    if details.get("collection")
-                    else None
-                )
-                cast = (
-                    json.dumps(details.get("cast", []))
-                    if details.get("cast")
-                    else None
-                )
-                uniqueids = (
-                    json.dumps(details.get("uniqueids", {}))
-                    if details.get("uniqueids")
-                    else None
-                )
-    except Exception:
-        pass
+    tmdb_details = {}
+    tvdb_search = {}
+
+    def _fetch_tmdb():
+        nonlocal tmdb_id, tmdb_details
+        try:
+            tmdb = tmdb_client if tmdb_client is not None else TMDBClient(addon=addon)
+            search = tmdb.search_movie(title, year=year)
+            if search:
+                tmdb_id = int(search["id"])
+                details = tmdb.get_movie_details(tmdb_id)
+                if details:
+                    tmdb_details = details
+        except Exception:
+            pass
+
+    def _fetch_tvdb():
+        nonlocal tvdb_id, tvdb_search
+        try:
+            tvdb = TVDBClient(addon=addon)
+            search = tvdb.search_movie(title, year=year)
+            if search:
+                tvdb_id = int(search["tvdb_id"])
+                tvdb_search = search
+        except Exception:
+            pass
+
+    # Run TMDB and TVDB lookups in parallel for the same movie file
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        tmdb_future = executor.submit(_fetch_tmdb)
+        tvdb_future = executor.submit(_fetch_tvdb)
+        tmdb_future.result()
+        tvdb_future.result()
+
+    # TMDB is primary; TVDB fills in any field TMDB did not provide
+    poster_url = tmdb_details.get("poster_url") or ""
+    backdrop_url = tmdb_details.get("backdrop_url") or ""
+    plot = tmdb_details.get("plot") or ""
+    tagline = tmdb_details.get("tagline") or ""
+    rating = tmdb_details.get("rating")
+    vote_count = tmdb_details.get("vote_count")
+    genres = (
+        ", ".join(tmdb_details.get("genres", []))
+        if tmdb_details.get("genres")
+        else None
+    )
+    studio = (
+        ", ".join(tmdb_details.get("studio", []))
+        if tmdb_details.get("studio")
+        else None
+    )
+    country = (
+        ", ".join(tmdb_details.get("country", []))
+        if tmdb_details.get("country")
+        else None
+    )
+    runtime = tmdb_details.get("runtime")
+    premiered = tmdb_details.get("premiered")
+    mpaa = tmdb_details.get("mpaa") or ""
+    trailer = tmdb_details.get("trailer") or ""
+    artwork = (
+        json.dumps(tmdb_details.get("artwork", {}))
+        if tmdb_details.get("artwork")
+        else None
+    )
+    collection = (
+        json.dumps(tmdb_details.get("collection", {}))
+        if tmdb_details.get("collection")
+        else None
+    )
+    cast = (
+        json.dumps(tmdb_details.get("cast", []))
+        if tmdb_details.get("cast")
+        else None
+    )
+    uniqueids = (
+        json.dumps(tmdb_details.get("uniqueids", {}))
+        if tmdb_details.get("uniqueids")
+        else None
+    )
+
+    # TVDB fallback for fields TMDB did not return
+    if not poster_url and tvdb_search.get("image_url"):
+        poster_url = tvdb_search["image_url"]
+    if not plot and tvdb_search.get("overview"):
+        plot = tvdb_search["overview"]
+    if not genres and tvdb_search.get("genres"):
+        genres = ", ".join(tvdb_search["genres"])
+    if not studio and tvdb_search.get("studios"):
+        studio = ", ".join(tvdb_search["studios"])
+    if not year and tvdb_search.get("year"):
+        try:
+            year = int(tvdb_search["year"])
+        except (ValueError, TypeError):
+            year = tvdb_search["year"]
+    if not title and tvdb_search.get("name"):
+        title = tvdb_search["name"]
 
     _result = {
         "title": title,
         "year": year,
         "tmdb_id": tmdb_id,
+        "tvdb_id": tvdb_id,
         "poster_url": poster_url,
         "backdrop_url": backdrop_url,
         "plot": plot,
@@ -152,9 +207,25 @@ def update_show_metadata(item, http_client, meta_client=None, addon=None):
     try:
         search = meta.search_tvshow(show_title, year=show_year)
         if search:
-            tvdb_id = int(search["id"])
+            # TVDB v4 search returns id as "series-NNNNN" or "movie-NNNNN";
+            # also expose tvdb_id field when available.
+            raw_id = search.get("tvdb_id") or search.get("id")
+            if raw_id:
+                try:
+                    tvdb_id = int(str(raw_id).replace("series-", "").replace("movie-", ""))
+                except (ValueError, TypeError):
+                    tvdb_id = None
             tmdb_id = search.get("tmdb_id")
-            show_details = meta.get_tv_details(tvdb_id)
+            # TMDB has no TV search; map tvdb_id → tmdb_id via TMDB Find endpoint
+            if tvdb_id is not None and tmdb_id is None:
+                try:
+                    find_result = meta.find_tmdb_id(tvdb_id, external_source="tvdb_id")
+                    if find_result:
+                        tmdb_id = find_result.get("tmdb_id")
+                except Exception:
+                    pass
+            if tvdb_id is not None:
+                show_details = meta.get_tv_details(tvdb_id)
     except Exception:
         pass
 

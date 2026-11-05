@@ -132,6 +132,38 @@ class TVDBClient(_BaseClient):
             return bests[0]
         return results[0]
 
+    def search_movie(self, title, year=None):
+        """Search TVDB for a movie by title and optional year."""
+        params = {"query": title}
+        if year:
+            params["year"] = str(year)
+
+        response = self._get(TVDB_BASE_URL + "/search", params=params)
+        if not response:
+            return None
+
+        results = response.get("results", [])
+        if not results:
+            return None
+
+        movies = [r for r in results if r.get("type") == "movie"]
+        if not movies:
+            movies = results
+
+        def is_best(item):
+            return item.get("name", "").lower() == title.lower() and (
+                not year or str(item.get("year", "")) == str(year)
+            )
+
+        bests = sorted(
+            [r for r in movies if is_best(r)],
+            key=lambda r: r.get("popularity", 0),
+            reverse=True,
+        )
+        if bests:
+            return bests[0]
+        return movies[0]
+
     def get_tv_details(self, tvdb_id):
         """Get full TV show details from TVDB."""
         if xbmc is not None:
