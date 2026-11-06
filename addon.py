@@ -589,6 +589,20 @@ def browse_movies(addon_handle, base_url):
             infotag.setDuration(int(item["runtime"]))
         if item.get("vote_count") is not None:
             infotag.setTop250(0)  # placeholder; top250 is a different field
+        if item.get("budget") is not None:
+            infotag.setInfoLabel("budget", str(item["budget"]))
+        if item.get("revenue") is not None:
+            infotag.setInfoLabel("revenue", str(item["revenue"]))
+        if item.get("popularity") is not None:
+            infotag.setInfoLabel("popularity", str(item["popularity"]))
+        if item.get("original_language"):
+            infotag.setInfoLabel("original_language", item["original_language"])
+        if item.get("spoken_languages"):
+            infotag.setInfoLabel("spoken_languages", item["spoken_languages"])
+        if item.get("status"):
+            infotag.setInfoLabel("status", item["status"])
+        if item.get("homepage"):
+            infotag.setInfoLabel("homepage", item["homepage"])
         ratings = {}
         try:
             ratings = json.loads(item.get("ratings") or "{}") or {}
@@ -1041,6 +1055,22 @@ def browse_tvshows(addon_handle, base_url):
             infotag.setInfoLabel("languages", show["languages"])
         if show.get("networks"):
             infotag.setInfoLabel("networks", show["networks"])
+        if show.get("popularity") is not None:
+            infotag.setInfoLabel("popularity", str(show["popularity"]))
+        if show.get("spoken_languages"):
+            infotag.setInfoLabel("spoken_languages", show["spoken_languages"])
+        if show.get("last_air_date"):
+            infotag.setInfoLabel("last_air_date", show["last_air_date"])
+        if show.get("next_episode_to_air"):
+            infotag.setInfoLabel("next_episode_to_air", show["next_episode_to_air"])
+        if show.get("number_of_episodes") is not None:
+            infotag.setInfoLabel("number_of_episodes", str(show["number_of_episodes"]))
+        if show.get("homepage"):
+            infotag.setInfoLabel("homepage", show["homepage"])
+        if show.get("created_by"):
+            infotag.setInfoLabel("created_by", show["created_by"])
+        if show.get("content_ratings"):
+            infotag.setInfoLabel("content_ratings", show["content_ratings"])
 
         art = _parse_artwork(show)
         if art:

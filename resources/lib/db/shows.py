@@ -49,6 +49,14 @@ class ShowDatabase(_BaseDB):
                 in_production   INTEGER DEFAULT 0,
                 languages   TEXT,
                 networks   TEXT,
+                popularity     REAL,
+                spoken_languages TEXT,
+                last_air_date   TEXT,
+                next_episode_to_air TEXT,
+                number_of_episodes INTEGER,
+                homepage   TEXT,
+                created_by   TEXT,
+                content_ratings   TEXT,
                 uniqueids      TEXT,
                 seasons_count  INTEGER,
                 anime          INTEGER DEFAULT 0,
@@ -177,6 +185,14 @@ class ShowDatabase(_BaseDB):
         in_production=None,
         languages=None,
         networks=None,
+        popularity=None,
+        spoken_languages=None,
+        last_air_date=None,
+        next_episode_to_air=None,
+        number_of_episodes=None,
+        homepage=None,
+        created_by=None,
+        content_ratings=None,
     ):
         cur = self.connection.cursor()
         columns = []
@@ -222,6 +238,14 @@ class ShowDatabase(_BaseDB):
         _add("in_production", in_production)
         _add("languages", languages)
         _add("networks", networks)
+        _add("popularity", popularity)
+        _add("spoken_languages", spoken_languages)
+        _add("last_air_date", last_air_date)
+        _add("next_episode_to_air", next_episode_to_air)
+        _add("number_of_episodes", number_of_episodes)
+        _add("homepage", homepage)
+        _add("created_by", created_by)
+        _add("content_ratings", content_ratings)
         _add("updated", "CURRENT_TIMESTAMP")
 
         existing_id = None

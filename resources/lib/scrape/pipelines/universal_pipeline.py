@@ -383,6 +383,13 @@ def _process_movie_item(
         anilist_id=meta["anilist_id"],
         mal_id=meta["mal_id"],
         top250=meta.get("top250"),
+        budget=meta.get("budget"),
+        revenue=meta.get("revenue"),
+        popularity=meta.get("popularity"),
+        original_language=meta.get("original_language"),
+        spoken_languages=meta.get("spoken_languages"),
+        status=meta.get("status"),
+        homepage=meta.get("homepage"),
     )
     log(
         "BDIX: movie stored: {} ({}) tmdb_id={} tvdb_id={}".format(
@@ -522,6 +529,14 @@ def _process_show_item(
                     in_production=show_meta.get("show_in_production"),
                     languages=show_meta.get("show_languages"),
                     networks=show_meta.get("show_networks"),
+                    popularity=show_meta.get("show_popularity"),
+                    spoken_languages=show_meta.get("show_spoken_languages"),
+                    last_air_date=show_meta.get("show_last_air_date"),
+                    next_episode_to_air=show_meta.get("show_next_episode_to_air"),
+                    number_of_episodes=show_meta.get("show_number_of_episodes"),
+                    homepage=show_meta.get("show_homepage"),
+                    created_by=show_meta.get("show_created_by"),
+                    content_ratings=show_meta.get("show_content_ratings"),
                 )
                 log(
                     "BDIX: show stored: {} ({}) tvdb_id={} tmdb_id={}".format(

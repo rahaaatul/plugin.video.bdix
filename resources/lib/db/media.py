@@ -50,6 +50,13 @@ class MediaDatabase(_BaseDB):
                 anilist_id     TEXT,
                 mal_id         TEXT,
                 top250         INTEGER,
+                budget         INTEGER,
+                revenue        INTEGER,
+                popularity     REAL,
+                original_language TEXT,
+                spoken_languages TEXT,
+                status         TEXT,
+                homepage       TEXT,
                 updated        TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )
             """
@@ -126,6 +133,13 @@ class MediaDatabase(_BaseDB):
         anilist_id=None,
         mal_id=None,
         top250=None,
+        budget=None,
+        revenue=None,
+        popularity=None,
+        original_language=None,
+        spoken_languages=None,
+        status=None,
+        homepage=None,
     ):
         cur = self.connection.cursor()
         columns = []
@@ -168,6 +182,13 @@ class MediaDatabase(_BaseDB):
         _add("anilist_id", anilist_id)
         _add("mal_id", mal_id)
         _add("top250", top250)
+        _add("budget", budget)
+        _add("revenue", revenue)
+        _add("popularity", popularity)
+        _add("original_language", original_language)
+        _add("spoken_languages", spoken_languages)
+        _add("status", status)
+        _add("homepage", homepage)
         _add("updated", "CURRENT_TIMESTAMP")
 
         existing_id = None

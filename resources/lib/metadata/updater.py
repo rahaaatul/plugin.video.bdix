@@ -342,6 +342,18 @@ def update_movie_metadata(item, http_client, tmdb_client=None, addon=None):
         json.dumps(tmdb_details.get("uniqueids", {})) if tmdb_details.get("uniqueids") else None
     )
     top250 = int(_imdb_top250) if _imdb_top250 else None
+    budget = tmdb_details.get("budget")
+    revenue = tmdb_details.get("revenue")
+    popularity = tmdb_details.get("popularity")
+    original_language = tmdb_details.get("original_language")
+    spoken_languages = (
+        ", ".join(
+            lang.get("iso_639_1", "") for lang in (tmdb_details.get("spoken_languages") or [])
+        )
+        or None
+    )
+    status = tmdb_details.get("status")
+    homepage = tmdb_details.get("homepage")
 
     # TVDB fallback for fields TMDB did not return
     if not poster_url and tvdb_search.get("image_url"):
@@ -446,6 +458,13 @@ def update_movie_metadata(item, http_client, tmdb_client=None, addon=None):
         "ratings": ratings,
         "uniqueids": uniqueids,
         "top250": top250,
+        "budget": budget,
+        "revenue": revenue,
+        "popularity": popularity,
+        "original_language": original_language,
+        "spoken_languages": spoken_languages,
+        "status": status,
+        "homepage": homepage,
         "anidb_id": None,
         "anilist_id": anilist_id,
         "mal_id": mal_id,
@@ -650,6 +669,28 @@ def update_show_metadata(item, http_client, meta_client=None, addon=None):
     _show_in_production = int(show_details.get("in_production") or 0) if show_details else None
     _show_languages = ", ".join(show_details.get("languages", [])) if show_details else None
     _show_networks = ", ".join(show_details.get("networks", [])) if show_details else None
+    _show_popularity = show_details.get("popularity") if show_details else None
+    _show_spoken_languages = (
+        ", ".join(
+            lang.get("iso_639_1", "") for lang in (show_details.get("spoken_languages") or [])
+        )
+        if show_details
+        else None
+    )
+    _show_last_air_date = show_details.get("last_air_date") if show_details else None
+    _show_next_episode_to_air = show_details.get("next_episode_to_air") if show_details else None
+    _show_number_of_episodes = show_details.get("number_of_episodes") if show_details else None
+    _show_homepage = show_details.get("homepage") if show_details else None
+    _show_created_by = (
+        ", ".join(c.get("name", "") for c in (show_details.get("created_by") or []))
+        if show_details
+        else None
+    )
+    _show_content_ratings = (
+        json.dumps(show_details.get("content_ratings", {}))
+        if show_details and show_details.get("content_ratings")
+        else None
+    )
     return {
         "show_title": show_title,
         "show_year": show_year,
@@ -683,4 +724,12 @@ def update_show_metadata(item, http_client, meta_client=None, addon=None):
         "show_in_production": _show_in_production,
         "show_languages": _show_languages,
         "show_networks": _show_networks,
+        "show_popularity": _show_popularity,
+        "show_spoken_languages": _show_spoken_languages,
+        "show_last_air_date": _show_last_air_date,
+        "show_next_episode_to_air": _show_next_episode_to_air,
+        "show_number_of_episodes": _show_number_of_episodes,
+        "show_homepage": _show_homepage,
+        "show_created_by": _show_created_by,
+        "show_content_ratings": _show_content_ratings,
     }
