@@ -382,6 +382,7 @@ def _process_movie_item(
         anidb_id=meta["anidb_id"],
         anilist_id=meta["anilist_id"],
         mal_id=meta["mal_id"],
+        top250=meta.get("top250"),
     )
     log(
         "BDIX: movie stored: {} ({}) tmdb_id={} tvdb_id={}".format(
@@ -457,6 +458,15 @@ def _process_show_item(
     tmdb_id = show_meta["tmdb_id"]
     show_details = show_meta["show_details"]
 
+    studio_list = show_details.get("studio", [])
+    if addon is not None:
+        try:
+            if addon.getSetting("add_multiple_studios") != "true" and studio_list:
+                studio_list = studio_list[:1]
+        except Exception:
+            pass
+    show_studio = ", ".join(studio_list) if studio_list else None
+
     show_id = None
     if show_details is not None and (tmdb_id is not None or tvdb_id is not None):
         with seen_shows_lock:
@@ -479,7 +489,7 @@ def _process_show_item(
                     rating=show_details.get("rating"),
                     vote_count=show_details.get("vote_count"),
                     genres=", ".join(show_details.get("genres", [])),
-                    studio=", ".join(show_details.get("studio", [])),
+                    studio=show_studio,
                     country=", ".join(show_details.get("country", [])),
                     premiered=show_details.get("premiered"),
                     mpaa=show_details.get("mpaa") or "",
@@ -497,6 +507,8 @@ def _process_show_item(
                     if show_details.get("writers")
                     else None,
                     ratings=show_meta.get("show_ratings"),
+                    tags=show_meta.get("show_tags"),
+                    status=show_details.get("status"),
                     uniqueids=json.dumps(show_details.get("uniqueids", {}))
                     if show_details.get("uniqueids")
                     else None,
@@ -553,12 +565,14 @@ def _process_show_item(
             season_title = season_details.get("name") if season_details else f"Season {season}"
             season_poster = season_details.get("poster_url") if season_details else None
             season_plot = season_details.get("overview") if season_details else None
+            season_ep_count = season_details.get("episode_count") if season_details else None
             show_db.upsert_season(
                 show_id=show_id,
                 season=season,
                 title=season_title,
                 poster_url=season_poster,
                 plot=season_plot,
+                episode_count=season_ep_count,
             )
     log(
         "BDIX: season stored: {} S{} tvdb_id={} tmdb_id={}".format(

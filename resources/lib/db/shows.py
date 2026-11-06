@@ -36,12 +36,14 @@ class ShowDatabase(_BaseDB):
                 country        TEXT,
                 premiered      TEXT,
                 mpaa           TEXT,
+                status         TEXT,
                 trailer        TEXT,
                 artwork        TEXT,
                 collection     TEXT,
                 cast           TEXT,
                 writers        TEXT,
                 ratings          TEXT,
+                tags           TEXT,
                 uniqueids      TEXT,
                 seasons_count  INTEGER,
                 anime          INTEGER DEFAULT 0,
@@ -63,6 +65,7 @@ class ShowDatabase(_BaseDB):
             "ALTER TABLE tvshows ADD COLUMN mal_id TEXT",
             "ALTER TABLE tvshows ADD COLUMN writers TEXT",
             "ALTER TABLE tvshows ADD COLUMN ratings TEXT",
+            "ALTER TABLE tvshows ADD COLUMN status TEXT",
         ):
             try:
                 cur.execute(col_def)
@@ -77,6 +80,7 @@ class ShowDatabase(_BaseDB):
                 title        TEXT,
                 poster_url   TEXT,
                 plot         TEXT,
+                episode_count INTEGER DEFAULT 0,
                 updated      TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                 FOREIGN KEY (show_id) REFERENCES tvshows(id) ON DELETE CASCADE,
                 UNIQUE (show_id, season)
@@ -116,6 +120,8 @@ class ShowDatabase(_BaseDB):
             "ALTER TABLE episodes ADD COLUMN cast TEXT",
             "ALTER TABLE episodes ADD COLUMN writers TEXT",
             "ALTER TABLE episodes ADD COLUMN directors TEXT",
+            "ALTER TABLE seasons ADD COLUMN episode_count INTEGER DEFAULT 0",
+            "ALTER TABLE tvshows ADD COLUMN tags TEXT",
         ):
             try:
                 cur.execute(col_def)
@@ -154,6 +160,8 @@ class ShowDatabase(_BaseDB):
         cast=None,
         writers=None,
         ratings=None,
+        tags=None,
+        status=None,
         uniqueids=None,
         seasons_count=None,
         anime=None,
@@ -192,6 +200,8 @@ class ShowDatabase(_BaseDB):
         _add("cast", cast)
         _add("writers", writers)
         _add("ratings", ratings)
+        _add("tags", tags)
+        _add("status", status)
         _add("uniqueids", uniqueids)
         _add("seasons_count", seasons_count)
         _add("anime", anime)
@@ -268,7 +278,7 @@ class ShowDatabase(_BaseDB):
                    poster, poster_url, backdrop_url, plot, tagline, rating,
                    vote_count, genres, studio, country, premiered,
                    mpaa, trailer, artwork, collection,
-                   "cast", writers, ratings, uniqueids, seasons_count, anime, anidb_id, anilist_id, mal_id
+                   "cast", writers, ratings, status, uniqueids, seasons_count, anime, anidb_id, anilist_id, mal_id
             FROM tvshows WHERE {lookup_column}=?
             """,
             (lookup_value,),
@@ -284,26 +294,29 @@ class ShowDatabase(_BaseDB):
                    poster, poster_url, backdrop_url, plot, tagline, rating,
                    vote_count, genres, studio, country, premiered,
                    mpaa, trailer, artwork, collection,
-                   "cast", writers, ratings, uniqueids, seasons_count, anime, anidb_id, anilist_id, mal_id
+                   "cast", writers, ratings, status, uniqueids, seasons_count, anime, anidb_id, anilist_id, mal_id
             FROM tvshows ORDER BY title
             """
         )
         return [dict(row) for row in cur.fetchall()]
 
     # --- seasons ---
-    def upsert_season(self, show_id, season, title=None, poster_url=None, plot=None):
+    def upsert_season(
+        self, show_id, season, title=None, poster_url=None, plot=None, episode_count=None
+    ):
         cur = self.connection.cursor()
         cur.execute(
             """
-            INSERT INTO seasons (show_id, season, title, poster_url, plot, updated)
-            VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+            INSERT INTO seasons (show_id, season, title, poster_url, plot, episode_count, updated)
+            VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
             ON CONFLICT(show_id, season) DO UPDATE SET
-                title     = excluded.title,
-                poster_url = excluded.poster_url,
-                plot      = excluded.plot,
-                updated   = CURRENT_TIMESTAMP
+                title         = excluded.title,
+                poster_url    = excluded.poster_url,
+                plot          = excluded.plot,
+                episode_count = excluded.episode_count,
+                updated       = CURRENT_TIMESTAMP
             """,
-            (show_id, season, title, poster_url, plot),
+            (show_id, season, title, poster_url, plot, episode_count),
         )
         self.connection.commit()
         return cur.lastrowid
@@ -312,7 +325,7 @@ class ShowDatabase(_BaseDB):
         cur = self.connection.cursor()
         cur.execute(
             """
-            SELECT season, title, poster_url, plot
+            SELECT season, title, poster_url, plot, episode_count
             FROM seasons WHERE show_id=? ORDER BY season
             """,
             (show_id,),

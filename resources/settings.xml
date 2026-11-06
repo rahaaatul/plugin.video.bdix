@@ -1,81 +1,79 @@
 <?xml version="1.0" encoding="utf-8" standalone="yes"?>
 <settings>
   <category label="General">
-    <setting id="index_on_start" type="bool" label="Index on startup" default="true" help="Scan all servers when the addon launches." />
-    <setting id="scrape_complete" type="bool" label="Last indexing run completed" visible="false" default="false" />
-    <setting id="scrape_in_progress" type="bool" label="Indexing running" visible="false" default="false" />
-    <setting id="auto_index" type="bool" label="Automatic indexing" default="true" help="Re-index servers on a recurring schedule." />
-    <setting type="lsep" label="Schedule" />
-    <setting id="index_interval_type" type="labelenum" label="Index every" default="hours" values="hours|days|weeks|months" />
-    <setting id="index_interval_value" type="number" label="Interval value" default="6" help="How many hours/days/weeks/months between automatic indexing runs." />
-    <setting id="max_entries_per_server" type="number" label="Max entries per server" default="0" help="0 = unlimited. Cap the number of items indexed per server." />
-    <setting id="request_delay" type="number" label="Request delay (sec)" default="2" help="Seconds to wait between requests to the same server." />
-    <setting type="lsep" label="Concurrency" />
-    <setting id="parallel_servers" type="number" label="Parallel servers" default="2" min="1" max="4" help="Number of servers crawled simultaneously." />
-    <setting id="parallel_metadata" type="number" label="Parallel metadata" default="4" min="1" max="10" help="Number of TMDB/TVDB metadata lookups processed simultaneously." />
-    <setting id="last_scrape" type="text" label="Last scrape timestamp" visible="false" default="" />
-    <setting type="lsep" label="Playback" />
-    <setting id="source_selection" type="labelenum" label="Source selection" default="auto_highest" values="auto_highest|auto_lowest|ask" />
+    <setting id="index_on_start" type="bool" label="Index on startup" default="true" help="Scan all servers when the addon launches."/>
+    <setting id="scrape_complete" type="bool" label="Last indexing run completed" visible="false" default="false"/>
+    <setting id="scrape_in_progress" type="bool" label="Indexing running" visible="false" default="false"/>
+    <setting id="auto_index" type="bool" label="Automatic indexing" default="true" help="Re-index servers on a recurring schedule."/>
+    <setting type="lsep" label="Schedule"/>
+    <setting id="index_interval_type" type="labelenum" label="Index every" default="hours" values="hours|days|weeks|months"/>
+    <setting id="index_interval_value" type="number" label="Interval value" default="6" min="1" help="How many hours/days/weeks/months between automatic indexing runs."/>
+    <setting id="max_entries_per_server" type="number" label="Max entries per server" default="0" min="0" help="0 = unlimited. Cap the number of items indexed per server."/>
+    <setting id="request_delay" type="number" label="Request delay (sec)" default="2" min="0" max="60" help="Seconds to wait between requests to the same server."/>
+    <setting type="lsep" label="Concurrency"/>
+    <setting id="parallel_servers" type="number" label="Parallel servers" default="2" min="1" max="4" help="Number of servers crawled simultaneously."/>
+    <setting id="parallel_metadata" type="number" label="Parallel metadata" default="4" min="1" max="10" help="Number of TMDB/TVDB metadata lookups processed simultaneously."/>
+    <setting id="last_scrape" type="text" label="Last scrape timestamp" visible="false" default=""/>
+    <setting type="lsep" label="Playback"/>
+    <setting id="source_selection" type="labelenum" label="Source selection" default="auto_highest" values="auto_highest|auto_lowest|ask" help="How to pick a source when multiple are available."/>
   </category>
-
   <category label="Providers">
     <category label="DhakaFlix">
-      <setting id="provider.dhakaflix.english_movies" type="bool" label="English Movies" default="true" />
-      <setting id="provider.dhakaflix.english_movies_1080p" type="bool" label="English Movies (1080p)" default="true" />
-      <setting id="provider.dhakaflix.hindi_movies" type="bool" label="Hindi Movies" default="true" />
-      <setting id="provider.dhakaflix.south_indian_movies" type="bool" label="South Indian Movies" default="true" />
-      <setting id="provider.dhakaflix.hindi_dubbed_movies" type="bool" label="Hindi Dubbed Movies" default="true" />
-      <setting id="provider.dhakaflix.kolkata_bangla_movies" type="bool" label="Kolkata Bangla Movies" default="true" />
-      <setting type="lsep" label="Animation &amp; Foreign" />
-      <setting id="provider.dhakaflix.animation_movies" type="bool" label="Animation Movies" default="true" />
-      <setting id="provider.dhakaflix.animation_movies_1080p" type="bool" label="Animation Movies (1080p)" default="true" />
-      <setting id="provider.dhakaflix.foreign_language_movies" type="bool" label="Foreign Language Movies" default="true" />
-      <setting id="provider.dhakaflix.imdb_top_250_movies" type="bool" label="IMDb Top-250 Movies" default="true" />
-      <setting id="provider.dhakaflix.3d_movies" type="bool" label="3D Movies" default="true" />
-      <setting type="lsep" label="Anime &amp; TV" />
-      <setting id="provider.dhakaflix.anime" type="bool" label="Anime" default="true" />
-      <setting id="provider.dhakaflix.awards" type="bool" label="Awards" default="true" />
-      <setting id="provider.dhakaflix.tv_specials_shows" type="bool" label="TV Specials &amp; Shows" default="true" />
-      <setting id="provider.dhakaflix.documentary" type="bool" label="Documentary" default="true" />
-      <setting type="lsep" label="Wrestling" />
-      <setting id="provider.dhakaflix.wwe" type="bool" label="WWE" default="true" />
-      <setting id="provider.dhakaflix.aew" type="bool" label="AEW" default="true" />
-      <setting id="provider.dhakaflix.tv_web_series" type="bool" label="TV Web Series" default="true" />
-      <setting id="provider.dhakaflix.korean_tv_web_series" type="bool" label="Korean TV &amp; Web Series" default="true" />
+      <setting id="provider.dhakaflix.english_movies" type="bool" label="English Movies" default="true"/>
+      <setting id="provider.dhakaflix.english_movies_1080p" type="bool" label="English Movies (1080p)" default="true"/>
+      <setting id="provider.dhakaflix.hindi_movies" type="bool" label="Hindi Movies" default="true"/>
+      <setting id="provider.dhakaflix.south_indian_movies" type="bool" label="South Indian Movies" default="true"/>
+      <setting id="provider.dhakaflix.hindi_dubbed_movies" type="bool" label="Hindi Dubbed Movies" default="true"/>
+      <setting id="provider.dhakaflix.kolkata_bangla_movies" type="bool" label="Kolkata Bangla Movies" default="true"/>
+      <setting type="lsep" label="Animation &amp; Foreign"/>
+      <setting id="provider.dhakaflix.animation_movies" type="bool" label="Animation Movies" default="true"/>
+      <setting id="provider.dhakaflix.animation_movies_1080p" type="bool" label="Animation Movies (1080p)" default="true"/>
+      <setting id="provider.dhakaflix.foreign_language_movies" type="bool" label="Foreign Language Movies" default="true"/>
+      <setting id="provider.dhakaflix.imdb_top_250_movies" type="bool" label="IMDb Top-250 Movies" default="true"/>
+      <setting id="provider.dhakaflix.3d_movies" type="bool" label="3D Movies" default="true"/>
+      <setting type="lsep" label="Anime &amp; TV"/>
+      <setting id="provider.dhakaflix.anime" type="bool" label="Anime" default="true"/>
+      <setting id="provider.dhakaflix.awards" type="bool" label="Awards" default="true"/>
+      <setting id="provider.dhakaflix.tv_specials_shows" type="bool" label="TV Specials &amp; Shows" default="true"/>
+      <setting id="provider.dhakaflix.documentary" type="bool" label="Documentary" default="true"/>
+      <setting type="lsep" label="Wrestling"/>
+      <setting id="provider.dhakaflix.wwe" type="bool" label="WWE" default="true"/>
+      <setting id="provider.dhakaflix.aew" type="bool" label="AEW" default="true"/>
+      <setting id="provider.dhakaflix.tv_web_series" type="bool" label="TV Web Series" default="true"/>
+      <setting id="provider.dhakaflix.korean_tv_web_series" type="bool" label="Korean TV &amp; Web Series" default="true"/>
     </category>
   </category>
-
   <category label="API Keys">
-    <setting id="tmdb_api_key" type="text" label="TMDB API Key" default="" visible="true" help="Leave blank to use the built-in default key." />
-    <setting id="tvdb_api_key" type="text" label="TVDB API Key" default="" visible="true" help="Leave blank to use the built-in default key." />
-    <setting id="fanarttv_api_key" type="text" label="Fanart.TV API Key" default="" visible="true" help="Leave blank to use the built-in default key." />
-    <setting id="imdb_api_key" type="text" label="OMDb API Key" default="" visible="true" help="Leave blank to use the built-in default key." />
-    <setting id="trakt_client_id" type="text" label="Trakt Client ID" default="" visible="true" help="Leave blank to use the built-in default ID." />
-    <setting type="lsep" label="TMDB Certifications" />
-    <setting id="tmdb_cert_country" type="text" label="Cert Country" default="US" visible="true" help="Country code used for TMDB content ratings." />
-    <setting id="tmdb_cert_prefix" type="text" label="Cert Prefix" default="" visible="true" help="Prefix used for TMDB content ratings." />
-    <setting type="lsep" label="Hidden Defaults" />
-    <setting id="tmdb_api_key_default" type="text" label="Hidden default TMDB key" default="f090bb54758cabf231fb605d3e3e0468" visible="false" />
-    <setting id="tvdb_api_key_default" type="text" label="Hidden default TVDB key" default="edae60dc-1b44-4bac-8db7-65c0aaf5258b" visible="false" />
-    <setting id="tvdb_api_pin_default" type="text" label="Hidden default TVDB pin" default="51bdbd35-bcd5-40d9-9bc3-788e24454baf" visible="false" />
-    <setting id="fanarttv_api_key_default" type="text" label="Hidden default FanartTV key" default="384afe262ee0962545a752ff340e3ce4" visible="false" />
+    <setting id="tmdb_api_key" type="text" label="TMDB API Key" default="" visible="true" option="hidden" help="Leave blank to use the built-in default key."/>
+    <setting id="tvdb_api_key" type="text" label="TVDB API Key" default="" visible="true" option="hidden" help="Leave blank to use the built-in default key."/>
+    <setting id="fanarttv_api_key" type="text" label="Fanart.TV API Key" default="" visible="true" option="hidden" help="Leave blank to use the built-in default key."/>
   </category>
-
+  <category label="Metadata">
+    <setting id="keep_original_title" type="bool" label="Keep Original Title" default="false" help="Display the original title instead of the localized title."/>
+    <setting id="add_keywords_as_tags" type="bool" label="Add Keywords as Tags" default="true" help="Add TMDB keywords as Kodi tags."/>
+    <setting id="add_multiple_studios" type="bool" label="Add Multiple Studios" default="true" help="Add all production companies as studios (instead of only the first)."/>
+    <setting id="rating_source" type="labelenum" label="Default Rating Source" default="themoviedb" values="themoviedb|imdb|trakt" help="Which rating to show as default in Kodi UI. All ratings are stored."/>
+    <setting id="enable_trailer" type="bool" label="Enable Trailer (YouTube)" default="true" help="Fetch and store YouTube trailer links from TMDB."/>
+    <setting id="artwork_source" type="labelenum" label="Artwork Source" default="tmdb" values="tmdb|tvdb|fanarttv" help="Primary source for poster/fanart artwork. Others are fallbacks."/>
+    <setting id="tmdb_preferred_language" type="text" label="Preferred Language" default="en-US" help="Language for metadata (e.g. en, es, fr). Leave blank for default."/>
+    <setting id="tmdb_search_language" type="text" label="Search Language" default="en-US" help="Language for search queries. Leave blank to use Preferred Language."/>
+    <setting id="tmdb_cert_country" type="text" label="Cert Country" default="us" help="Country code used for TMDB content ratings."/>
+    <setting id="tmdb_cert_prefix" type="text" label="Cert Prefix" default="Rated" help="Prefix used for TMDB content ratings."/>
+  </category>
   <category label="Notifications">
-    <setting id="startup_notifications" type="bool" label="Startup Notifications" default="true" help="Show a notification when indexing starts." />
-    <setting id="scraping_notifications" type="bool" label="Scraping Notifications" default="true" help="Show notifications during indexing." />
-    <setting id="connection_notifications" type="bool" label="Connection Errors" default="true" help="Show notifications when connections fail." />
-    <setting id="indexing_error_notifications" type="bool" label="Indexing Errors" default="true" help="Show notifications when indexing fails." />
-    <setting type="lsep" label="Frequency" />
-    <setting id="scrape_notify_frequency" type="labelenum" label="Notification Frequency" default="aggressive" values="aggressive|moderate|minimal" />
-    <setting id="scrape_notify_batch_size" type="number" label="Items per Notification" default="10" enable="eq(-5,true) + eq(-1,moderate)" help="Number of items per notification batch (Moderate mode)." />
-    <setting id="scrape_notify_movies" type="bool" label="Movie Notifications" default="true" enable="eq(-6,true) + eq(-2,aggressive)" help="Requires Scraping Notifications enabled and Aggressive frequency." />
-    <setting id="scrape_notify_shows" type="bool" label="Show Notifications" default="true" enable="eq(-7,true) + eq(-3,aggressive)" help="Requires Scraping Notifications enabled and Aggressive frequency." />
-    <setting id="notification_cooldown_seconds" type="number" label="Notification Cooldown" default="300" help="Minimum seconds between identical notifications." />
-    <setting id="index_prompt_shown" type="bool" label="First-run indexing prompt shown" visible="false" default="false" />
+    <setting id="startup_notifications" type="bool" label="Startup Notifications" default="true" help="Show a notification when indexing starts."/>
+    <setting id="scraping_notifications" type="bool" label="Scraping Notifications" default="true" help="Show notifications during indexing."/>
+    <setting id="connection_notifications" type="bool" label="Connection Errors" default="true" help="Show notifications when connections fail."/>
+    <setting id="indexing_error_notifications" type="bool" label="Indexing Errors" default="true" help="Show notifications when indexing fails."/>
+    <setting type="lsep" label="Frequency"/>
+    <setting id="scrape_notify_frequency" type="labelenum" label="Notification Frequency" default="aggressive" values="aggressive|moderate|minimal"/>
+    <setting id="scrape_notify_batch_size" type="number" label="Items per Notification" default="10" min="1" max="100" enable="eq(-5,true) + eq(-1,moderate)" help="Number of items per notification batch (Moderate mode)."/>
+    <setting id="scrape_notify_movies" type="bool" label="Movie Notifications" default="true" enable="eq(-6,true) + eq(-2,aggressive)" help="Requires Scraping Notifications enabled and Aggressive frequency."/>
+    <setting id="scrape_notify_shows" type="bool" label="Show Notifications" default="true" enable="eq(-7,true) + eq(-3,aggressive)" help="Requires Scraping Notifications enabled and Aggressive frequency."/>
+    <setting id="notification_cooldown_seconds" type="number" label="Notification Cooldown" default="300" min="0" help="Minimum seconds between identical notifications."/>
+    <setting id="index_prompt_shown" type="bool" label="First-run indexing prompt shown" visible="false" default="false"/>
   </category>
-
   <category label="Debugging">
-    <setting id="debug" type="bool" label="Debug Logging" default="false" help="Enable debug-level logging for this addon." />
+    <setting id="debug" type="bool" label="Debug Logging" default="false" help="Enable debug-level logging for this addon."/>
   </category>
 </settings>

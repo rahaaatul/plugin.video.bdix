@@ -555,10 +555,14 @@ def browse_movies(addon_handle, base_url):
             continue
         playable_count += 1
 
-        listitem = xbmcgui.ListItem(item["title"])
+        if _get_setting(ADDON, "keep_original_title") == "true" and item.get("original_title"):
+            display_title = item["original_title"]
+        else:
+            display_title = item["title"]
+        listitem = xbmcgui.ListItem(display_title)
         infotag = listitem.getVideoInfoTag()
-        infotag.setTitle(item["title"])
-        if item.get("original_title"):
+        infotag.setTitle(display_title)
+        if item.get("original_title") and display_title != item["original_title"]:
             infotag.setOriginalTitle(item["original_title"])
         if item.get("year"):
             infotag.setYear(int(item["year"]))
@@ -646,6 +650,11 @@ def browse_movies(addon_handle, base_url):
                 pass
         if item.get("mpaa"):
             infotag.setMpaa(item["mpaa"])
+        if item.get("setid"):
+            infotag.setSetId(str(item["setid"]))
+            infotag.setSetTitle(item.get("settitle") or "")
+        if item.get("top250"):
+            infotag.setTop250(int(item["top250"]))
 
         art = _parse_artwork(item)
         if art:
@@ -928,11 +937,15 @@ def browse_tvshows(addon_handle, base_url):
 
     show_count = 0
     for show in shows:
-        listitem = xbmcgui.ListItem(show["title"])
+        if _get_setting(ADDON, "keep_original_title") == "true" and show.get("original_title"):
+            display_title = show["original_title"]
+        else:
+            display_title = show["title"]
+        listitem = xbmcgui.ListItem(display_title)
         infotag = listitem.getVideoInfoTag()
         infotag.setMediaType("tvshow")
-        infotag.setTitle(show["title"])
-        if show.get("original_title"):
+        infotag.setTitle(display_title)
+        if show.get("original_title") and display_title != show["original_title"]:
             infotag.setOriginalTitle(show["original_title"])
         if show.get("year"):
             infotag.setYear(int(show["year"]))
@@ -947,6 +960,8 @@ def browse_tvshows(addon_handle, base_url):
             infotag.setCountries(show["country"].split(", "))
         if show.get("writers"):
             infotag.setWriters(show["writers"].split(", "))
+        if show.get("tags"):
+            infotag.setTags(show["tags"].split(", "))
         if show.get("premiered"):
             infotag.setPremiered(show["premiered"])
         if show.get("rating") is not None:
@@ -1014,6 +1029,8 @@ def browse_tvshows(addon_handle, base_url):
                 pass
         if show.get("mpaa"):
             infotag.setMpaa(show["mpaa"])
+        if show.get("status"):
+            infotag.setInfoLabel("status", show["status"])
 
         art = _parse_artwork(show)
         if art:
@@ -1135,6 +1152,8 @@ def browse_seasons(addon_handle, base_url, show_tmdb_id_str):
         infotag.setTitle(season_title)
         if season.get("plot"):
             infotag.setPlot(season["plot"])
+        if season.get("episode_count") is not None:
+            infotag.setInfoLabel("episodecount", str(season["episode_count"]))
         if season.get("poster_url"):
             listitem.setArt({"thumb": season["poster_url"], "poster": season["poster_url"]})
         elif show.get("poster_url"):

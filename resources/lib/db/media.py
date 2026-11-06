@@ -49,6 +49,7 @@ class MediaDatabase(_BaseDB):
                 anidb_id       TEXT,
                 anilist_id     TEXT,
                 mal_id         TEXT,
+                top250         INTEGER,
                 updated        TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )
             """
@@ -124,6 +125,7 @@ class MediaDatabase(_BaseDB):
         anidb_id=None,
         anilist_id=None,
         mal_id=None,
+        top250=None,
     ):
         cur = self.connection.cursor()
         columns = []
@@ -165,6 +167,7 @@ class MediaDatabase(_BaseDB):
         _add("anidb_id", anidb_id)
         _add("anilist_id", anilist_id)
         _add("mal_id", mal_id)
+        _add("top250", top250)
         _add("updated", "CURRENT_TIMESTAMP")
 
         existing_id = None
@@ -236,7 +239,7 @@ class MediaDatabase(_BaseDB):
                        m.poster, m.poster_url, m.backdrop_url, m.plot, m.tagline, m.rating,
                        m.vote_count, m.genres, m.studio, m.country, m.runtime, m.premiered,
                         m.mpaa, m.trailer, m.artwork, m.collection,
-                        m."cast", m.writers, m.directors, m.ratings, m.tags, m.uniqueids, m.anime, m.anidb_id, m.anilist_id, m.mal_id,
+                        m."cast", m.writers, m.directors, m.ratings, m.tags, m.uniqueids, m.top250, m.anime, m.anidb_id, m.anilist_id, m.mal_id,
                        (SELECT s.url FROM sources s WHERE s.media_id = m.id
                         ORDER BY s.rank DESC, s.id ASC LIMIT 1) AS source_url,
                        (SELECT s.quality FROM sources s WHERE s.media_id = m.id
@@ -252,7 +255,7 @@ class MediaDatabase(_BaseDB):
                        m.poster, m.poster_url, m.backdrop_url, m.plot, m.tagline, m.rating,
                        m.vote_count, m.genres, m.studio, m.country, m.runtime, m.premiered,
                         m.mpaa, m.trailer, m.artwork, m.collection,
-                        m."cast", m.writers, m.directors, m.ratings, m.tags, m.uniqueids, m.anime, m.anidb_id, m.anilist_id, m.mal_id,
+                        m."cast", m.writers, m.directors, m.ratings, m.tags, m.uniqueids, m.top250, m.anime, m.anidb_id, m.anilist_id, m.mal_id,
                        (SELECT s.url FROM sources s WHERE s.media_id = m.id
                         ORDER BY s.rank DESC, s.id ASC LIMIT 1) AS source_url,
                        (SELECT s.quality FROM sources s WHERE s.media_id = m.id
@@ -306,7 +309,7 @@ class MediaDatabase(_BaseDB):
                    m.poster, m.poster_url, m.backdrop_url, m.plot, m.tagline, m.rating,
                    m.vote_count, m.genres, m.studio, m.country, m.runtime, m.premiered,
                     m.mpaa, m.trailer, m.artwork, m.collection,
-                    m."cast", m.writers, m.directors, m.ratings, m.tags, m.uniqueids, m.anime, m.anidb_id, m.anilist_id, m.mal_id,
+                    m."cast", m.writers, m.directors, m.ratings, m.tags, m.uniqueids, m.top250, m.anime, m.anidb_id, m.anilist_id, m.mal_id,
                    (SELECT s.url FROM sources s WHERE s.media_id = m.id
                     ORDER BY s.rank DESC, s.id ASC LIMIT 1) AS source_url,
                    (SELECT s.quality FROM sources s WHERE s.media_id = m.id

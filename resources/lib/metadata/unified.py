@@ -30,7 +30,16 @@ class MetadataClient:
 
     def get_movie_details(self, tmdb_id):
         """Get movie details from TMDB, fall back to TVDB."""
-        details = self.tmdb.get_movie_details(tmdb_id)
+        # Fetch TVDB details for artwork merge
+        tvdb_details = None
+        try:
+            tvdb_details = self.tvdb.get_movie_details(tmdb_id)
+        except (requests.RequestException, ValueError, OSError) as exc:
+            log_exception("unified.get_movie_details.tvdb_fetch", exc, level=xbmc.LOGWARNING)
+        details = self.tmdb.get_movie_details(
+            tmdb_id,
+            tvdb_artwork=tvdb_details.get("artwork") if tvdb_details else None,
+        )
         if details:
             return details
         log(
@@ -63,14 +72,22 @@ class MetadataClient:
         """
         details = None
         if tmdb_id is not None:
-            details = self.tmdb.get_tv_details(tmdb_id)
+            # Fetch TVDB details for artwork merge
+            tvdb_details = None
+            if tvdb_id is not None:
+                try:
+                    tvdb_details = self.tvdb.get_tv_details(tvdb_id)
+                except (requests.RequestException, ValueError, OSError) as exc:
+                    log_exception("unified.get_tv_details.tvdb_fetch", exc, level=xbmc.LOGWARNING)
+            details = self.tmdb.get_tv_details(
+                tmdb_id,
+                tvdb_artwork=tvdb_details.get("artwork") if tvdb_details else None,
+            )
             if details:
-                # TMDB succeeded; fill any missing fields from TVDB
-                if tvdb_id is not None:
+                # TMDB succeeded; fill any missing non-artwork fields from TVDB
+                if tvdb_details:
                     try:
-                        tvdb_details = self.tvdb.get_tv_details(tvdb_id)
-                        if tvdb_details:
-                            details = self._merge_tv_details(details, tvdb_details)
+                        details = self._merge_tv_details(details, tvdb_details)
                     except (requests.RequestException, ValueError, OSError) as exc:
                         log_exception(
                             "unified.get_tv_details.tvdb_merge", exc, level=xbmc.LOGWARNING
@@ -143,16 +160,6 @@ class MetadataClient:
                 if not merged_ids.get(k):
                     merged_ids[k] = v
             merged["uniqueids"] = merged_ids
-
-        # artwork merge
-        if not merged.get("artwork") and fallback.get("artwork"):
-            merged["artwork"] = fallback["artwork"]
-        elif merged.get("artwork") and fallback.get("artwork"):
-            merged_art = dict(merged["artwork"])
-            for k, v in fallback["artwork"].items():
-                if not merged_art.get(k):
-                    merged_art[k] = v
-            merged["artwork"] = merged_art
 
         # collection
         if not merged.get("collection") and fallback.get("collection"):

@@ -36,14 +36,25 @@ class TMDBClient(_BaseClient):
         self.addon = addon
         self.cert_country = "US"
         self.cert_prefix = ""
+        self.language = "en"
+        self.search_language = ""
+        self.artwork_source = "tmdb"
+        self.enable_trailer = True
         if addon is not None:
             try:
+                lang = addon.getSetting("tmdb_preferred_language") or "en"
+                if lang:
+                    self.language = lang
+                search_lang = addon.getSetting("tmdb_search_language") or ""
+                self.search_language = search_lang or self.language
                 cc = addon.getSetting("tmdb_cert_country") or "US"
                 if cc:
                     self.cert_country = cc.upper()
                 cp = addon.getSetting("tmdb_cert_prefix") or ""
                 if cp:
                     self.cert_prefix = cp
+                self.artwork_source = addon.getSetting("artwork_source") or "tmdb"
+                self.enable_trailer = addon.getSetting("enable_trailer") != "false"
             except Exception:
                 pass
         self._image_base = None
@@ -117,7 +128,7 @@ class TMDBClient(_BaseClient):
             return bests[0]
         return results[0]
 
-    def get_movie_details(self, tmdb_id):
+    def get_movie_details(self, tmdb_id, tvdb_artwork=None):
         """Get full movie details from TMDB."""
         if xbmc is not None:
             log(f"BDIX META: TMDB get_movie_details id={tmdb_id}", xbmc.LOGDEBUG)
@@ -202,15 +213,17 @@ class TMDBClient(_BaseClient):
 
         # Trailer from YouTube
         trailer = None
-        trailers = response.get("trailers", {}).get("youtube", [])
-        if trailers:
-            trailer = "plugin://plugin.video.youtube/play/?video_id=" + trailers[0]["source"]
+        if self.enable_trailer:
+            trailers = response.get("trailers", {}).get("youtube", [])
+            if trailers:
+                trailer = "plugin://plugin.video.youtube/play/?video_id=" + trailers[0]["source"]
 
         # Collection
         collection = None
         if response.get("belongs_to_collection"):
             coll = response["belongs_to_collection"]
             collection = {
+                "id": coll.get("id"),
                 "name": coll.get("name"),
                 "overview": coll.get("overview"),
                 "poster_path": coll.get("poster_path"),
@@ -254,6 +267,7 @@ class TMDBClient(_BaseClient):
             "artwork": self._merge_fanarttv(
                 self._parse_artwork(response.get("images", {}), collection),
                 self.get_fanarttv_artwork(tmdb_id=response["id"], mediatype="movie"),
+                tvdb_artwork=tvdb_artwork,
                 mediatype="movie",
             ),
             "mediatype": "movie",
@@ -365,7 +379,7 @@ class TMDBClient(_BaseClient):
             "media_type": "tv",
         }
 
-    def get_tv_details(self, tmdb_id):
+    def get_tv_details(self, tmdb_id, tvdb_artwork=None):
         """Get TV show details from TMDB.
 
         Returns a dict compatible with the unified MetadataClient contract:
@@ -456,15 +470,16 @@ class TMDBClient(_BaseClient):
 
         # Trailer from YouTube
         tv_trailer = ""
-        for v in (response.get("videos", {}) or {}).get("results", []):
-            if v.get("site") == "YouTube" and v.get("type") == "Trailer":
-                tv_trailer = "plugin://plugin.video.youtube/play/?video_id=" + v["key"]
-                break
-        if not tv_trailer:
+        if self.enable_trailer:
             for v in (response.get("videos", {}) or {}).get("results", []):
-                if v.get("site") == "YouTube":
+                if v.get("site") == "YouTube" and v.get("type") == "Trailer":
                     tv_trailer = "plugin://plugin.video.youtube/play/?video_id=" + v["key"]
                     break
+            if not tv_trailer:
+                for v in (response.get("videos", {}) or {}).get("results", []):
+                    if v.get("site") == "YouTube":
+                        tv_trailer = "plugin://plugin.video.youtube/play/?video_id=" + v["key"]
+                        break
 
         tv_writers = []
         for creator in response.get("created_by", []) or []:
@@ -545,6 +560,7 @@ class TMDBClient(_BaseClient):
                 self.get_fanarttv_artwork(
                     tmdb_id=response["id"], tvdb_id=response.get("tvdb_id"), mediatype="tv"
                 ),
+                tvdb_artwork=tvdb_artwork,
                 mediatype="tv",
             ),
             "collection": None,
@@ -632,52 +648,82 @@ class TMDBClient(_BaseClient):
             "episode_count": response.get("episode_count"),
         }
 
-    def _merge_fanarttv(self, artwork, fanart, mediatype="movie"):
-        """Merge fanart.tv artwork lists into the TMDb artwork dict."""
-        if not fanart:
+    def _merge_fanarttv(self, artwork, fanart, tvdb_artwork=None, mediatype="movie"):
+        """Merge TVDB and fanart.tv artwork into TMDb artwork dict.
+
+        Source ordering: primary source first, TMDB as first fallback if not
+        primary, remaining source last.  All sources are always merged — none
+        are disabled.
+        """
+        if not fanart and not tvdb_artwork:
             return artwork
         if mediatype == "tv":
-            posters = fanart.get("tvposter") or []
-            backgrounds = fanart.get("tvbackground") or []
-            logos = fanart.get("tvlogo") or []
-            cleararts = fanart.get("tvclearart") or fanart.get("clearart") or []
-            discarts = fanart.get("tvdiscart") or fanart.get("discart") or []
-            banners = fanart.get("tvbanner") or fanart.get("banner") or []
-            keyarts = fanart.get("tvclearart") or fanart.get("keyart") or []
+            fanarttv_posters = fanart.get("tvposter") or []
+            fanarttv_backgrounds = fanart.get("tvbackground") or []
+            fanarttv_logos = fanart.get("tvlogo") or []
+            fanarttv_cleararts = fanart.get("tvclearart") or fanart.get("clearart") or []
+            fanarttv_discarts = fanart.get("tvdiscart") or fanart.get("discart") or []
+            fanarttv_banners = fanart.get("tvbanner") or fanart.get("banner") or []
         else:
-            posters = fanart.get("movieposter") or []
-            backgrounds = fanart.get("moviebackground") or []
-            logos = fanart.get("movielogo") or []
-            cleararts = fanart.get("movieclearart") or []
-            discarts = fanart.get("moviediscart") or []
-            banners = fanart.get("moviebanner") or []
-            keyarts = fanart.get("moviekeyart") or fanart.get("movieclearart") or []
+            fanarttv_posters = fanart.get("movieposter") or []
+            fanarttv_backgrounds = fanart.get("moviebackground") or []
+            fanarttv_logos = fanart.get("movielogo") or []
+            fanarttv_cleararts = fanart.get("movieclearart") or []
+            fanarttv_discarts = fanart.get("moviediscart") or []
+            fanarttv_banners = fanart.get("moviebanner") or []
 
         def _to_list(items):
             out = []
             for it in items or []:
                 if isinstance(it, dict) and it.get("url"):
                     out.append(
-                        {"url": it["url"], "preview": it.get("url"), "lang": it.get("lang", "")}
+                        {
+                            "url": it["url"],
+                            "preview": it.get("url"),
+                            "lang": it.get("lang", ""),
+                        }
                     )
             return out
 
-        if posters:
-            artwork["poster"] = _to_list(posters) + artwork.get("poster", [])
-        if backgrounds:
-            artwork["fanart"] = _to_list(backgrounds) + artwork.get("fanart", [])
-            artwork["landscape"] = _to_list(backgrounds) + artwork.get("landscape", [])
-        if logos:
-            artwork["clearlogo"] = _to_list(logos) + artwork.get("clearlogo", [])
-        if cleararts:
-            artwork["clearart"] = _to_list(cleararts) + artwork.get("clearart", [])
-            artwork["keyart"] = _to_list(cleararts) + artwork.get("keyart", [])
-        if discarts:
-            artwork["discart"] = _to_list(discarts) + artwork.get("discart", [])
-        if banners:
-            artwork["banner"] = _to_list(banners) + artwork.get("banner", [])
-        if keyarts:
-            artwork["keyart"] = _to_list(keyarts) + artwork.get("keyart", [])
+        fanarttv_posters = _to_list(fanarttv_posters)
+        fanarttv_backgrounds = _to_list(fanarttv_backgrounds)
+        fanarttv_logos = _to_list(fanarttv_logos)
+        fanarttv_cleararts = _to_list(fanarttv_cleararts)
+        fanarttv_discarts = _to_list(fanarttv_discarts)
+        fanarttv_banners = _to_list(fanarttv_banners)
+
+        tmdb_posters = artwork.get("poster", [])
+        tmdb_backgrounds = artwork.get("fanart", [])
+        tmdb_logos = artwork.get("clearlogo", [])
+        tmdb_keyarts = artwork.get("keyart", [])
+        tmdb_discarts = artwork.get("discart", [])
+        tmdb_banners = artwork.get("banner", [])
+
+        tvdb_posters = tvdb_artwork.get("poster", []) if tvdb_artwork else []
+        tvdb_backgrounds = tvdb_artwork.get("fanart", []) if tvdb_artwork else []
+        tvdb_logos = tvdb_artwork.get("clearlogo", []) if tvdb_artwork else []
+        tvdb_keyarts = tvdb_artwork.get("keyart", []) if tvdb_artwork else []
+        tvdb_discarts = tvdb_artwork.get("discart", []) if tvdb_artwork else []
+        tvdb_banners = tvdb_artwork.get("banner", []) if tvdb_artwork else []
+
+        def order_three(tmdb_l, tvdb_l, fanarttv_l):
+            if self.artwork_source == "tmdb":
+                return tmdb_l + tvdb_l + fanarttv_l
+            if self.artwork_source == "tvdb":
+                return tvdb_l + tmdb_l + fanarttv_l
+            if self.artwork_source == "fanarttv":
+                return fanarttv_l + tmdb_l + tvdb_l
+            return tmdb_l + tvdb_l + fanarttv_l
+
+        artwork["poster"] = order_three(tmdb_posters, tvdb_posters, fanarttv_posters)
+        artwork["fanart"] = order_three(tmdb_backgrounds, tvdb_backgrounds, fanarttv_backgrounds)
+        artwork["landscape"] = artwork["fanart"]
+        artwork["clearlogo"] = order_three(tmdb_logos, tvdb_logos, fanarttv_logos)
+        artwork["keyart"] = order_three(tmdb_keyarts, tvdb_keyarts, fanarttv_cleararts)
+        if fanarttv_discarts or tvdb_discarts or tmdb_discarts:
+            artwork["discart"] = order_three(tmdb_discarts, tvdb_discarts, fanarttv_discarts)
+        if fanarttv_banners or tvdb_banners or tmdb_banners:
+            artwork["banner"] = order_three(tmdb_banners, tvdb_banners, fanarttv_banners)
         return artwork
 
     def get_moviecollection(self, collection_id):

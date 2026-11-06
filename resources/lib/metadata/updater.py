@@ -18,6 +18,7 @@ from resources.lib.core.extract import _extract_path_year
 from resources.lib.core.matcher import match_filename
 from resources.lib.core.telemetry import log, log_exception
 from resources.lib.metadata.anilist import AniListClient, MALClient
+from resources.lib.metadata.imdbratings import get_details as _imdb_get_details
 from resources.lib.metadata.tmdb import TMDBClient
 from resources.lib.metadata.tvdb import TVDBClient
 from resources.lib.metadata.unified import MetadataClient
@@ -65,46 +66,11 @@ def _tmdb_rating(details):
         return None
 
 
-def _fetch_imdb_rating(imdb_id, addon):
-    if not imdb_id or addon is None:
-        return None
-    try:
-        api_key = addon.getSetting("imdb_api_key")
-    except Exception:
-        api_key = ""
-    if not api_key:
-        return None
-    import requests
-
-    try:
-        r = requests.get(
-            "https://www.omdbapi.com/", params={"apikey": api_key, "i": imdb_id}, timeout=15
-        )
-        if r.status_code != 200:
-            return None
-        data = r.json()
-        if data.get("Response") != "True":
-            return None
-        val = data.get("imdbRating") or "0"
-        votes = data.get("imdbVotes") or "0"
-        votes = int(votes.replace(",", "")) if votes.replace(",", "").isdigit() else 0
-        try:
-            rating = float(val)
-        except ValueError:
-            rating = 0.0
-        return (rating, votes)
-    except Exception:
-        return None
+TRAKT_CLIENT_ID = "5f2dc73b6b11c2ac212f5d8b4ec8f3dc4b727bb3f026cd254d89eda997fe64ae"
 
 
-def _fetch_trakt_rating(tmdb_id, mediatype, addon):
-    if not tmdb_id or addon is None:
-        return None
-    try:
-        client_id = addon.getSetting("trakt_client_id")
-    except Exception:
-        client_id = ""
-    if not client_id:
+def _fetch_trakt_rating(tmdb_id, mediatype):
+    if not tmdb_id:
         return None
     import requests
 
@@ -115,7 +81,7 @@ def _fetch_trakt_rating(tmdb_id, mediatype, addon):
             headers={
                 "Content-Type": "application/json",
                 "trakt-api-version": "2",
-                "trakt-api-key": client_id,
+                "trakt-api-key": TRAKT_CLIENT_ID,
             },
             timeout=15,
         )
@@ -181,6 +147,7 @@ def update_movie_metadata(item, http_client, tmdb_client=None, addon=None):
     trailer = None
     artwork = None
     collection = None
+    top250 = None
 
     tmdb_details = {}
     tvdb_search = {}
@@ -300,6 +267,26 @@ def update_movie_metadata(item, http_client, tmdb_client=None, addon=None):
                     tvdb_id = _f_tvdb_id
                     tvdb_search = _f_tvdb_search
 
+    # IMDb Top 250 rank + rating/votes via IMDb page scraping (like the Kodi TMDB addon)
+    _imdb_top250 = None
+    _imdb_scraped_rating = None
+    _imdb_scraped_votes = None
+    if tmdb_details.get("uniqueids"):
+        try:
+            _imdb_info = _imdb_get_details(tmdb_details.get("uniqueids"), http_client)
+            _imdb_top250 = (_imdb_info.get("info") or {}).get("top250")
+            _imdb_scraped = (_imdb_info.get("ratings") or {}).get("imdb", {})
+            _imdb_scraped_rating = _imdb_scraped.get("rating")
+            _imdb_scraped_votes = _imdb_scraped.get("votes")
+        except (
+            requests.RequestException,
+            json.JSONDecodeError,
+            KeyError,
+            TypeError,
+            ValueError,
+        ) as exc:
+            log_exception("updater.update_movie_metadata.imdb", exc, level=xbmc.LOGWARNING)
+
     # TMDB is primary; TVDB fills in any field TMDB did not provide
     poster_url = tmdb_details.get("poster_url") or ""
     backdrop_url = tmdb_details.get("backdrop_url") or ""
@@ -310,7 +297,14 @@ def update_movie_metadata(item, http_client, tmdb_client=None, addon=None):
     tmdb_genres = tmdb_details.get("genres", [])
     tmdb_country = tmdb_details.get("country", [])
     genres = ", ".join(tmdb_genres) if tmdb_genres else None
-    studio = ", ".join(tmdb_details.get("studio", [])) if tmdb_details.get("studio") else None
+    studio_list = tmdb_details.get("studio", []) or []
+    if addon is not None:
+        try:
+            if addon.getSetting("add_multiple_studios") != "true" and studio_list:
+                studio_list = studio_list[:1]
+        except Exception:
+            pass
+    studio = ", ".join(studio_list) if studio_list else None
     country = ", ".join(tmdb_country) if tmdb_country else None
     runtime = tmdb_details.get("runtime")
     premiered = tmdb_details.get("premiered")
@@ -321,18 +315,14 @@ def update_movie_metadata(item, http_client, tmdb_client=None, addon=None):
         json.dumps(tmdb_details.get("collection", {})) if tmdb_details.get("collection") else None
     )
     _tmdb_rating_tuple = _tmdb_rating(tmdb_details)
-    _imdb_id = (tmdb_details.get("uniqueids") or {}).get("imdb")
-    _imdb_rating = _fetch_imdb_rating(_imdb_id, addon) if _imdb_id else None
     _trakt_rating = (
-        _fetch_trakt_rating(tmdb_details.get("id"), "movie", addon)
-        if tmdb_details.get("id")
-        else None
+        _fetch_trakt_rating(tmdb_details.get("id"), "movie") if tmdb_details.get("id") else None
     )
     _ratings = {}
     if _tmdb_rating_tuple:
         _ratings["themoviedb"] = _tmdb_rating_tuple
-    if _imdb_rating:
-        _ratings["imdb"] = _imdb_rating
+    if _imdb_scraped_rating and _imdb_scraped_votes:
+        _ratings["imdb"] = (_imdb_scraped_rating, _imdb_scraped_votes)
     if _trakt_rating:
         _ratings["trakt"] = _trakt_rating
     ratings = json.dumps({k: list(v) for k, v in _ratings.items()}) if _ratings else None
@@ -342,9 +332,16 @@ def update_movie_metadata(item, http_client, tmdb_client=None, addon=None):
         ", ".join(tmdb_details.get("directors", [])) if tmdb_details.get("directors") else None
     )
     tags = ", ".join(tmdb_details.get("tags", [])) if tmdb_details.get("tags") else None
+    if addon is not None:
+        try:
+            if addon.getSetting("add_keywords_as_tags") != "true":
+                tags = None
+        except Exception:
+            pass
     uniqueids = (
         json.dumps(tmdb_details.get("uniqueids", {})) if tmdb_details.get("uniqueids") else None
     )
+    top250 = int(_imdb_top250) if _imdb_top250 else None
 
     # TVDB fallback for fields TMDB did not return
     if not poster_url and tvdb_search.get("image_url"):
@@ -354,7 +351,14 @@ def update_movie_metadata(item, http_client, tmdb_client=None, addon=None):
     if not genres and tvdb_search.get("genres"):
         genres = ", ".join(tvdb_search["genres"])
     if not studio and tvdb_search.get("studios"):
-        studio = ", ".join(tvdb_search["studios"])
+        studio_list = tvdb_search["studios"]
+        if addon is not None:
+            try:
+                if addon.getSetting("add_multiple_studios") != "true" and studio_list:
+                    studio_list = studio_list[:1]
+            except Exception:
+                pass
+        studio = ", ".join(studio_list) if studio_list else None
     if not year and tvdb_search.get("year"):
         try:
             year = int(tvdb_search["year"])
@@ -398,7 +402,17 @@ def update_movie_metadata(item, http_client, tmdb_client=None, addon=None):
                             if not genres and anilist_details.get("genres"):
                                 genres = ", ".join(anilist_details["genres"])
                             if not studio and anilist_details.get("studios"):
-                                studio = ", ".join(anilist_details["studios"])
+                                studio_list = anilist_details["studios"]
+                                if addon is not None:
+                                    try:
+                                        if (
+                                            addon.getSetting("add_multiple_studios") != "true"
+                                            and studio_list
+                                        ):
+                                            studio_list = studio_list[:1]
+                                    except Exception:
+                                        pass
+                                studio = ", ".join(studio_list) if studio_list else None
                             if not country and anilist_details.get("countryOfOrigin"):
                                 country = anilist_details["countryOfOrigin"]
         except (requests.RequestException, json.JSONDecodeError, KeyError, TypeError) as exc:
@@ -431,6 +445,7 @@ def update_movie_metadata(item, http_client, tmdb_client=None, addon=None):
         "tags": tags,
         "ratings": ratings,
         "uniqueids": uniqueids,
+        "top250": top250,
         "anidb_id": None,
         "anilist_id": anilist_id,
         "mal_id": mal_id,
@@ -603,12 +618,23 @@ def update_show_metadata(item, http_client, meta_client=None, addon=None):
     _show_ratings = {}
     if _show_rating:
         _show_ratings["themoviedb"] = _show_rating
-    _show_trakt = _fetch_trakt_rating(tmdb_id, "tvshow", addon) if tmdb_id else None
+    _show_trakt = _fetch_trakt_rating(tmdb_id, "tvshow") if tmdb_id else None
     if _show_trakt:
         _show_ratings["trakt"] = _show_trakt
     show_ratings = (
         json.dumps({k: list(v) for k, v in _show_ratings.items()}) if _show_ratings else None
     )
+    _show_tags = None
+    if show_details:
+        _show_tags = (
+            ", ".join(show_details.get("keywords", [])) if show_details.get("keywords") else None
+        )
+    if addon is not None:
+        try:
+            if addon.getSetting("add_keywords_as_tags") != "true":
+                _show_tags = None
+        except Exception:
+            pass
     return {
         "show_title": show_title,
         "show_year": show_year,
@@ -632,4 +658,5 @@ def update_show_metadata(item, http_client, meta_client=None, addon=None):
         "ep_writers": ep_writers,
         "ep_directors": ep_directors,
         "show_ratings": show_ratings,
+        "show_tags": _show_tags,
     }
