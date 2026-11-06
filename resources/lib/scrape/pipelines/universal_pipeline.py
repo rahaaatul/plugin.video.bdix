@@ -517,6 +517,11 @@ def _process_show_item(
                     anidb_id=show_meta["anidb_id"],
                     anilist_id=show_meta["anilist_id"],
                     mal_id=show_meta["mal_id"],
+                    type=show_meta.get("show_type"),
+                    original_language=show_meta.get("show_original_language"),
+                    in_production=show_meta.get("show_in_production"),
+                    languages=show_meta.get("show_languages"),
+                    networks=show_meta.get("show_networks"),
                 )
                 log(
                     "BDIX: show stored: {} ({}) tvdb_id={} tmdb_id={}".format(
@@ -608,6 +613,10 @@ def _process_show_item(
             cast=json.dumps(ep_cast) if ep_cast else None,
             writers=show_meta.get("ep_writers"),
             directors=show_meta.get("ep_directors"),
+            runtime=show_meta.get("ep_runtime"),
+            episode_type=show_meta.get("ep_episode_type"),
+            production_code=show_meta.get("ep_production_code"),
+            guest_stars=show_meta.get("ep_guest_stars"),
         )
         log(
             "BDIX: episode stored: {} S{}E{} tvdb_id={} tmdb_id={}".format(

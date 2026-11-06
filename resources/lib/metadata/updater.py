@@ -575,6 +575,10 @@ def update_show_metadata(item, http_client, meta_client=None, addon=None):
     ep_cast = None
     ep_writers = None
     ep_directors = None
+    ep_runtime = None
+    ep_episode_type = None
+    ep_production_code = None
+    ep_guest_stars = None
 
     if season is not None and episode is not None:
         try:
@@ -611,6 +615,12 @@ def update_show_metadata(item, http_client, meta_client=None, addon=None):
                             ep_director_names.append(name)
                 ep_writers = ", ".join(ep_writer_names) if ep_writer_names else None
                 ep_directors = ", ".join(ep_director_names) if ep_director_names else None
+                ep_runtime = ep_details.get("runtime")
+                ep_episode_type = ep_details.get("episode_type")
+                ep_production_code = ep_details.get("production_code")
+                ep_guest_stars = ", ".join(
+                    s.get("name", "") for s in (ep_details.get("guest_stars") or [])
+                )
         except (requests.RequestException, json.JSONDecodeError, KeyError, TypeError) as exc:
             log_exception("updater.update_show_metadata.episode", exc, level=xbmc.LOGWARNING)
 
@@ -635,6 +645,11 @@ def update_show_metadata(item, http_client, meta_client=None, addon=None):
                 _show_tags = None
         except Exception:
             pass
+    _show_type = show_details.get("type") if show_details else None
+    _show_original_language = show_details.get("original_language") if show_details else None
+    _show_in_production = int(show_details.get("in_production") or 0) if show_details else None
+    _show_languages = ", ".join(show_details.get("languages", [])) if show_details else None
+    _show_networks = ", ".join(show_details.get("networks", [])) if show_details else None
     return {
         "show_title": show_title,
         "show_year": show_year,
@@ -657,6 +672,15 @@ def update_show_metadata(item, http_client, meta_client=None, addon=None):
         "ep_cast": ep_cast,
         "ep_writers": ep_writers,
         "ep_directors": ep_directors,
+        "ep_runtime": ep_runtime,
+        "ep_episode_type": ep_episode_type,
+        "ep_production_code": ep_production_code,
+        "ep_guest_stars": ep_guest_stars,
         "show_ratings": show_ratings,
         "show_tags": _show_tags,
+        "show_type": _show_type,
+        "show_original_language": _show_original_language,
+        "show_in_production": _show_in_production,
+        "show_languages": _show_languages,
+        "show_networks": _show_networks,
     }

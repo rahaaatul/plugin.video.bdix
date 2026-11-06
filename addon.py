@@ -1031,6 +1031,16 @@ def browse_tvshows(addon_handle, base_url):
             infotag.setMpaa(show["mpaa"])
         if show.get("status"):
             infotag.setInfoLabel("status", show["status"])
+        if show.get("type"):
+            infotag.setInfoLabel("type", show["type"])
+        if show.get("original_language"):
+            infotag.setInfoLabel("original_language", show["original_language"])
+        if show.get("in_production"):
+            infotag.setInfoLabel("in_production", "Yes")
+        if show.get("languages"):
+            infotag.setInfoLabel("languages", show["languages"])
+        if show.get("networks"):
+            infotag.setInfoLabel("networks", show["networks"])
 
         art = _parse_artwork(show)
         if art:
@@ -1237,6 +1247,12 @@ def browse_episodes(addon_handle, base_url, show_tmdb_id_str, season_str):
             infotag.setUserRating(round(ep["rating"]))
         if ep.get("air_date"):
             infotag.setPremiered(ep["air_date"])
+        if ep.get("runtime") is not None:
+            infotag.setDuration(int(ep["runtime"]))
+        if ep.get("episode_type"):
+            infotag.setInfoLabel("episode_type", ep["episode_type"])
+        if ep.get("production_code"):
+            infotag.setInfoLabel("production_code", ep["production_code"])
 
         # Artwork
         art = {}
