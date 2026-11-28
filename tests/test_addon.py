@@ -154,6 +154,7 @@ def test_browse_movies_anidb_uniqueid_priority(monkeypatch, tmp_path):
     monkeypatch.setattr(addon.xbmcplugin, "setContent", MockPlugin().setContent)
     monkeypatch.setattr(addon.xbmcplugin, "addSortMethod", MockPlugin().addSortMethod)
     monkeypatch.setattr(addon.xbmcplugin, "endOfDirectory", MockPlugin().endOfDirectory)
+    monkeypatch.setattr(addon.xbmc, "executebuiltin", lambda *a, **k: None)
 
     # Disable auto-indexing
     addon.ADDON._settings = {"index_on_start": "false"}

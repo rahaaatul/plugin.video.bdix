@@ -24,9 +24,9 @@ mkdir -p "$ADDON_DIR"
 cp "$ROOT_DIR/addon.xml" "$ADDON_DIR/"
 cp "$ROOT_DIR/addon.py" "$ADDON_DIR/"
 cp "$ROOT_DIR/service.py" "$ADDON_DIR/"
-cp "$ROOT_DIR/LICENSE.txt" "$ADDON_DIR/"
-cp "$ROOT_DIR/icon.png" "$ADDON_DIR/"
-cp "$ROOT_DIR/fanart.jpg" "$ADDON_DIR/"
+cp "$ROOT_DIR/LICENSE" "$ADDON_DIR/"
+cp "$ROOT_DIR/resources/media/icon.png" "$ADDON_DIR/icon.png"
+cp "$ROOT_DIR/resources/media/fanart.jpg" "$ADDON_DIR/fanart.jpg"
 cp -r "$ROOT_DIR/resources" "$ADDON_DIR/"
 
 # Remove excluded items (tests, caches, pycache at any depth, stale .pyc)

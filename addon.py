@@ -135,6 +135,26 @@ def _expose_available_art(listitem, item):
         pass
 
 
+def force_stop_indexing(addon_handle, base_url):
+    """Force-stop an in-progress indexing run.
+
+    Resets the scrape_in_progress setting so that a stale in-progress flag
+    does not block future indexing runs. The actual scraper thread will
+    continue until it observes the abort flag (e.g. via the progress dialog
+    Cancel button) or completes on its own — Python threads cannot be
+    killed asynchronously.
+    """
+    log("force_stop_indexing(): reset scrape_in_progress flag")
+    ADDON.setSetting("scrape_in_progress", "false")
+    ADDON.setSetting("force_stop_indexing", "false")
+    xbmcgui.Dialog().notification(
+        ADDON_NAME,
+        "Force stop requested. Indexing flag reset.",
+        xbmcgui.NOTIFICATION_INFO,
+        4000,
+    )
+
+
 def _mark_scrape_complete(stats):
     """Record scrape completion state in settings.
 
@@ -547,6 +567,8 @@ def browse_movies(addon_handle, base_url):
     xbmcplugin.setContent(addon_handle, "movies")
     xbmcplugin.addSortMethod(addon_handle, xbmcplugin.SORT_METHOD_TITLE)
     xbmcplugin.addSortMethod(addon_handle, xbmcplugin.SORT_METHOD_VIDEO_YEAR)
+    # Set poster-friendly view mode so icons/posters show in row/list views
+    xbmc.executebuiltin("Container.SetViewMode(500)")
 
     playable_count = 0
     for movie in movies:
@@ -757,6 +779,8 @@ def browse(addon_handle, base_url):
     log(f"browse(): root view called, addon_handle={addon_handle}")
     xbmcplugin.setContent(addon_handle, "videos")
     xbmcplugin.addSortMethod(addon_handle, xbmcplugin.SORT_METHOD_TITLE)
+    # Set view mode so root folder icons show in row/list views
+    xbmc.executebuiltin("Container.SetViewMode(500)")
 
     # Movies folder
     movies_url = build_url(base_url, action="browse_movies")
@@ -801,6 +825,22 @@ def browse(addon_handle, base_url):
         handle=addon_handle,
         url=update_library_url,
         listitem=update_library_item,
+        isFolder=False,
+    )
+
+    # Force Stop Indexing item
+    force_stop_url = build_url(base_url, action="force_stop_indexing")
+    force_stop_icon = xbmcvfs.translatePath(
+        str(Path(ADDON.getAddonInfo("path")) / "resources" / "icons" / "settings.png")
+    )
+    force_stop_item = xbmcgui.ListItem("Force Stop Indexing")
+    force_stop_item.setArt(
+        {"icon": force_stop_icon, "thumb": force_stop_icon, "poster": force_stop_icon}
+    )
+    xbmcplugin.addDirectoryItem(
+        handle=addon_handle,
+        url=force_stop_url,
+        listitem=force_stop_item,
         isFolder=False,
     )
 
@@ -948,6 +988,8 @@ def browse_tvshows(addon_handle, base_url):
 
     xbmcplugin.setContent(addon_handle, "tvshows")
     xbmcplugin.addSortMethod(addon_handle, xbmcplugin.SORT_METHOD_TITLE)
+    # Set poster-friendly view mode so icons/posters show in row/list views
+    xbmc.executebuiltin("Container.SetViewMode(500)")
 
     show_count = 0
     for show in shows:
@@ -1467,6 +1509,9 @@ def main():
 
     elif action == "open_settings":
         ADDON.openSettings()
+
+    elif action == "force_stop_indexing":
+        force_stop_indexing(addon_handle, base_url)
 
     else:
         # Browse root: optionally kick off background indexing, then show

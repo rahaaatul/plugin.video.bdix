@@ -25,6 +25,7 @@ def _parse_artwork(item):
     if item.get("poster_url"):
         art["poster"] = item["poster_url"]
         art["thumb"] = item["poster_url"]
+        art["icon"] = item["poster_url"]
     if item.get("backdrop_url"):
         art["fanart"] = item["backdrop_url"]
     if item.get("artwork"):

@@ -32,6 +32,9 @@ class _MockXbmc:
     def log(self, msg, level=0):
         self.log_calls.append((msg, level))
 
+    def executebuiltin(self, command, *a, **k):
+        pass
+
     def getCondVisibility(self, condition):
         return False
 

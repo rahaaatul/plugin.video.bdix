@@ -18,5 +18,11 @@
     <source>http://github.com/rahaaatul/plugin.video.bdix</source>
     <fanart>fanart.jpg</fanart>
     <icon>icon.png</icon>
+    <assets>
+        <icon>resources/media/icon.png</icon>
+        <fanart>resources/media/fanart.jpg</fanart>
+        <banner>resources/media/fanart.jpg</banner>
+        <thumb>resources/media/icon.png</thumb>
+    </assets>
   </extension>
 </addon>

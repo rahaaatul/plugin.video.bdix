@@ -315,7 +315,7 @@ def _process_movie_item(
     movie_progress_callback,
 ):
     """Fetch metadata + write to DB for a single movie item."""
-    meta = update_movie_metadata(item, None, tmdb_client=tmdb, addon=addon)
+    meta = update_movie_metadata(item, tmdb.http, tmdb_client=tmdb, addon=addon)
     if meta is None:
         inc("videos_found", 1)
         log("BDIX: missing title, skipping item", xbmc.LOGWARNING)
@@ -442,7 +442,7 @@ def _process_show_item(
     season = item.get("season")
     episode = item.get("episode")
 
-    show_meta = update_show_metadata(item, None, addon=addon)
+    show_meta = update_show_metadata(item, tmdb.http, addon=addon)
     if show_meta is None:
         inc("videos_found", 1)
         return
