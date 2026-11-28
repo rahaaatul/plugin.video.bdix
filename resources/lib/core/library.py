@@ -143,6 +143,13 @@ def movie_to_item(movie: dict) -> dict:
         source_quality = None
         is_playable = False
 
+    try:
+        collection = json.loads(movie.get("collection") or "{}") or {}
+    except (ValueError, TypeError):
+        collection = {}
+    if not isinstance(collection, dict):
+        collection = {}
+
     return {
         "id": movie.get("id"),
         "tmdb_id": movie.get("tmdb_id"),
@@ -175,9 +182,9 @@ def movie_to_item(movie: dict) -> dict:
         "artwork": movie.get("artwork") or {},
         "mpaa": movie.get("mpaa") or "",
         "trailer": movie.get("trailer") or "",
-        "collection": movie.get("collection") or {},
-        "settitle": (movie.get("collection") or {}).get("name", ""),
-        "setid": (movie.get("collection") or {}).get("id", ""),
+        "collection": collection,
+        "settitle": collection.get("name", ""),
+        "setid": collection.get("id", ""),
         "top250": movie.get("top250"),
         "is_playable": is_playable,
         "source_url": source_url,

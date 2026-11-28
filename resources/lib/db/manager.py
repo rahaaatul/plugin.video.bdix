@@ -102,6 +102,39 @@ class DatabaseManager:
                 )
         self._dbs.clear()
 
+    def _run_across_years(self, op, mode="collect"):
+        """Run ``op(db)`` against every existing year shard.
+
+        ``mode`` selects how per-shard results are combined:
+        ``"collect"`` extends a list, ``"first"`` returns the first non-None
+        result, ``"sum"`` accumulates integer results. Shards that raise
+        ``sqlite3.Error`` are logged and skipped.
+        """
+        self._ensure_dirs()
+        results = []
+        total = 0
+        for year in sorted(self._scan_existing_dbs()):
+            try:
+                value = op(self.get_db(year))
+            except sqlite3.Error as exc:
+                log(
+                    f"BDIX DBManager: operation failed for year {year}: {exc}",
+                    xbmc.LOGWARNING,
+                )
+                continue
+            if mode == "first":
+                if value is not None:
+                    return value
+            elif mode == "sum":
+                total += value or 0
+            else:
+                results.extend(value or [])
+        if mode == "sum":
+            return total
+        if mode == "first":
+            return None
+        return results
+
     # --- Media operations across all years ---
 
     def list_media(self, title=None, year=None, limit=None, type=None):
@@ -112,40 +145,19 @@ class DatabaseManager:
         year's shard.  Filtering happens in SQL to keep Python memory
         allocation minimal on low-power Kodi hardware.
         """
-        self._ensure_dirs()
-        results = []
-        years = self._scan_existing_dbs()
-        if year is not None:
-            years = [y for y in years if y == year]
-        for y in sorted(years):
-            try:
-                db = self.get_db(y)
-                results.extend(db.list_media(type=type, title=title, year=year, limit=limit))
-            except sqlite3.Error as exc:
-                log(
-                    f"BDIX DBManager: list_media failed for year {y}: {exc}",
-                    xbmc.LOGWARNING,
-                )
+        results = self._run_across_years(
+            lambda db: db.list_media(type=type, title=title, year=year, limit=limit)
+        )
         if limit is not None:
             results = results[:limit]
         return results
 
     def get_media(self, tmdb_id=None, tvdb_id=None, id=None, type=None):
         """Find a media item by tmdb_id, then tvdb_id, then id across all year databases."""
-        self._ensure_dirs()
-        years = self._scan_existing_dbs()
-        for year in sorted(years):
-            try:
-                db = self.get_db(year)
-                result = db.get_media(tmdb_id=tmdb_id, tvdb_id=tvdb_id, id=id, type=type)
-                if result is not None:
-                    return result
-            except sqlite3.Error as exc:
-                log(
-                    f"BDIX DBManager: get_media failed for year {year}: {exc}",
-                    xbmc.LOGWARNING,
-                )
-        return None
+        return self._run_across_years(
+            lambda db: db.get_media(tmdb_id=tmdb_id, tvdb_id=tvdb_id, id=id, type=type),
+            mode="first",
+        )
 
     def get_scanned_folder(self, folder_path, server):
         """Return scanned folder record dict or None."""
@@ -175,67 +187,19 @@ class DatabaseManager:
 
     def get_all_media_sources(self):
         """Return all media sources from all year databases."""
-        self._ensure_dirs()
-        results = []
-        years = self._scan_existing_dbs()
-        for year in sorted(years):
-            try:
-                db = self.get_db(year)
-                results.extend(db.get_all_media_sources())
-            except sqlite3.Error as exc:
-                log(
-                    f"BDIX DBManager: get_all_media_sources failed for year {year}: {exc}",
-                    xbmc.LOGWARNING,
-                )
-        return results
+        return self._run_across_years(lambda db: db.get_all_media_sources())
 
     def get_sources_for_media(self, media_id):
         """Return all sources (server, path, url, quality) for media across years."""
-        self._ensure_dirs()
-        results = []
-        years = self._scan_existing_dbs()
-        for year in sorted(years):
-            try:
-                db = self.get_db(year)
-                results.extend(db.get_sources_for_media(media_id))
-            except sqlite3.Error as exc:
-                log(
-                    f"BDIX DBManager: get_sources_for_media failed for year {year}: {exc}",
-                    xbmc.LOGWARNING,
-                )
-        return results
+        return self._run_across_years(lambda db: db.get_sources_for_media(media_id))
 
     def get_sources_by_url(self, url):
         """Return sources (server, path, url, quality) matching a URL across years."""
-        self._ensure_dirs()
-        results = []
-        years = self._scan_existing_dbs()
-        for year in sorted(years):
-            try:
-                db = self.get_db(year)
-                results.extend(db.get_sources_by_url(url))
-            except sqlite3.Error as exc:
-                log(
-                    f"BDIX DBManager: get_sources_by_url failed for year {year}: {exc}",
-                    xbmc.LOGWARNING,
-                )
-        return results
+        return self._run_across_years(lambda db: db.get_sources_by_url(url))
 
     def update_source_url(self, old_url, new_url):
         """Update a source URL across all year databases."""
-        self._ensure_dirs()
-        total = 0
-        years = self._scan_existing_dbs()
-        for year in sorted(years):
-            try:
-                db = self.get_db(year)
-                total += db.update_source_url(old_url, new_url)
-            except sqlite3.Error as exc:
-                log(
-                    f"BDIX DBManager: update_source_url failed for year {year}: {exc}",
-                    xbmc.LOGWARNING,
-                )
-        return total
+        return self._run_across_years(lambda db: db.update_source_url(old_url, new_url), mode="sum")
 
     # --- TV show operations across all years ---
 
@@ -255,19 +219,7 @@ class DatabaseManager:
 
     def list_seasons(self, media_id):
         """Return all seasons for a show across all year databases."""
-        self._ensure_dirs()
-        results = []
-        years = self._scan_existing_dbs()
-        for year in sorted(years):
-            try:
-                db = self.get_db(year)
-                results.extend(db.list_seasons(media_id))
-            except sqlite3.Error as exc:
-                log(
-                    f"BDIX DBManager: list_seasons failed for year {year}: {exc}",
-                    xbmc.LOGWARNING,
-                )
-        return results
+        return self._run_across_years(lambda db: db.list_seasons(media_id))
 
     def upsert_season(self, media_id, year, season, **kwargs):
         """Upsert a season into the database for its year."""
@@ -277,19 +229,7 @@ class DatabaseManager:
 
     def list_episodes(self, media_id, season):
         """Return all episodes for a season across all year databases."""
-        self._ensure_dirs()
-        results = []
-        years = self._scan_existing_dbs()
-        for year in sorted(years):
-            try:
-                db = self.get_db(year)
-                results.extend(db.list_episodes(media_id, season))
-            except sqlite3.Error as exc:
-                log(
-                    f"BDIX DBManager: list_episodes failed for year {year}: {exc}",
-                    xbmc.LOGWARNING,
-                )
-        return results
+        return self._run_across_years(lambda db: db.list_episodes(media_id, season))
 
     def upsert_episode(self, media_id, year, season, episode, **kwargs):
         """Upsert an episode into the database for its year."""
@@ -304,37 +244,15 @@ class DatabaseManager:
 
     def get_episode(self, media_id, season, episode):
         """Find an episode by media_id/season/episode across all years."""
-        self._ensure_dirs()
-        years = self._scan_existing_dbs()
-        for year in sorted(years):
-            try:
-                db = self.get_db(year)
-                result = db.get_episode(media_id, season, episode)
-                if result is not None:
-                    return result
-            except sqlite3.Error as exc:
-                log(
-                    f"BDIX DBManager: get_episode({media_id}/{season}/{episode}) failed for year {year}: {exc}",
-                    xbmc.LOGWARNING,
-                )
-        return None
+        return self._run_across_years(
+            lambda db: db.get_episode(media_id, season, episode),
+            mode="first",
+        )
 
     def get_all_tv_sources(self):
         """Return all TV episode sources from all year databases."""
-        self._ensure_dirs()
-        results = []
-        years = self._scan_existing_dbs()
-        for year in sorted(years):
-            try:
-                db = self.get_db(year)
-                results.extend(db.get_all_tv_sources())
-            except sqlite3.Error as exc:
-                log(
-                    f"BDIX DBManager: get_all_tv_sources failed for year {year}: {exc}",
-                    xbmc.LOGWARNING,
-                )
-        return results
+        return self._run_across_years(lambda db: db.get_all_tv_sources())
 
     def update_tv_source_url(self, old_url, new_url):
-        """Update a source URL across all TV year databases."""
+        """Update all TV source URLs across all year databases."""
         return self.update_source_url(old_url, new_url)

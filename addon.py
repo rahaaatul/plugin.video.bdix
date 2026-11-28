@@ -18,6 +18,21 @@ from pathlib import Path
 from urllib.parse import quote, unquote
 
 from resources.lib.core.http import HttpClient
+from resources.lib.core.indexlock import (
+    is_locked as _index_is_locked,
+)
+from resources.lib.core.indexlock import (
+    release as _index_release,
+)
+from resources.lib.core.indexlock import (
+    request_stop as _index_request_stop,
+)
+from resources.lib.core.indexlock import (
+    stop_requested as _index_stop_requested,
+)
+from resources.lib.core.indexlock import (
+    try_acquire as _index_try_acquire,
+)
 from resources.lib.core.library import _parse_artwork, movie_to_item, select_source
 from resources.lib.core.schedule import is_scrape_due
 from resources.lib.core.servers import SERVERS as _all_servers
@@ -105,12 +120,113 @@ def get_servers():
     return list(_all_servers)
 
 
+def _safe_json(value, default):
+    """Parse a JSON string, returning ``default`` on failure or empty result."""
+    if not value:
+        return default
+    try:
+        parsed = json.loads(value)
+    except (ValueError, TypeError):
+        return default
+    return parsed if parsed else default
+
+
+def _icon(name):
+    """Resolve a ``resources/icons/<name>`` path for a ListItem icon."""
+    return xbmcvfs.translatePath(
+        str(Path(ADDON.getAddonInfo("path")) / "resources" / "icons" / name)
+    )
+
+
+def _apply_ratings(infotag, data):
+    """Set normalized ratings on an infotag from a media row."""
+    ratings = _safe_json(data.get("ratings"), {})
+    if not ratings and data.get("rating") is not None:
+        ratings = {
+            "themoviedb": (
+                float(data["rating"] or 0),
+                int(data.get("vote_count") or 0),
+            )
+        }
+    if not ratings:
+        return
+    norm = {
+        k: (float(v[0]), int(v[1]))
+        for k, v in ratings.items()
+        if isinstance(v, (list, tuple)) and len(v) >= 2
+    }
+    if norm:
+        default = "themoviedb" if "themoviedb" in norm else next(iter(norm))
+        infotag.setRatings(norm, default)
+
+
+def _apply_unique_ids(infotag, data):
+    """Set UniqueIDs on an infotag (anidb/anilist/mal/tmdb/tvdb) from a row."""
+    if not (
+        data.get("anidb_id")
+        or data.get("anilist_id")
+        or data.get("mal_id")
+        or data.get("tmdb_id")
+        or data.get("tvdb_id")
+    ):
+        return
+    ids = {}
+    # AniDB is primary UniqueID for anime, then AniList, MAL, TMDB, TVDB
+    if data.get("anidb_id"):
+        ids["anidb"] = str(data["anidb_id"])
+    if data.get("anilist_id"):
+        ids["anilist"] = str(data["anilist_id"])
+    if data.get("mal_id"):
+        ids["mal"] = str(data["mal_id"])
+    if data.get("tmdb_id"):
+        ids["tmdb"] = str(data["tmdb_id"])
+    if data.get("tvdb_id"):
+        ids["tvdb"] = str(data["tvdb_id"])
+    primary = (
+        "anidb"
+        if data.get("anidb_id")
+        else (
+            "anilist"
+            if data.get("anilist_id")
+            else ("mal" if data.get("mal_id") else ("tmdb" if data.get("tmdb_id") else "tvdb"))
+        )
+    )
+    infotag.setUniqueIDs(ids, primary)
+
+
+def _apply_unique_id_properties(listitem, data):
+    """Expose UniqueID.* properties (anidb/anilist/mal/tmdb/tvdb) on a ListItem."""
+    for key in ("anidb", "anilist", "mal", "tmdb", "tvdb"):
+        value = data.get(f"{key}_id")
+        if value:
+            listitem.setProperty(f"UniqueID.{key}", str(value))
+
+
+def _apply_cast(infotag, cast_raw):
+    """Parse a cast JSON string/list and set actors on an infotag."""
+    if not cast_raw:
+        return
+    try:
+        cast_list = json.loads(cast_raw) if isinstance(cast_raw, str) else cast_raw
+        actors = [
+            xbmc.Actor(
+                c.get("name", "") if isinstance(c, dict) else "",
+                c.get("role", "") if isinstance(c, dict) else "",
+                c.get("order", 0) if isinstance(c, dict) else 0,
+                c.get("thumbnail", "") if isinstance(c, dict) else "",
+            )
+            for c in (cast_list or [])
+            if isinstance(c, dict)
+        ]
+        if actors:
+            infotag.setCast(actors)
+    except (ValueError, TypeError):
+        pass
+
+
 def _expose_available_art(listitem, item):
     """Expose every artwork URL from the database artwork JSON to Kodi."""
-    try:
-        aw = json.loads(item.get("artwork") or "{}") or {}
-    except (ValueError, TypeError):
-        aw = {}
+    aw = _safe_json(item.get("artwork"), {})
     fanart_urls = []
     for arttype, images in aw.items():
         if not isinstance(images, list):
@@ -138,18 +254,20 @@ def _expose_available_art(listitem, item):
 def force_stop_indexing(addon_handle, base_url):
     """Force-stop an in-progress indexing run.
 
-    Resets the scrape_in_progress setting so that a stale in-progress flag
-    does not block future indexing runs. The actual scraper thread will
-    continue until it observes the abort flag (e.g. via the progress dialog
-    Cancel button) or completes on its own — Python threads cannot be
-    killed asynchronously.
+    Writes the shared stop flag that every indexer (service cycle and plugin
+    background/manual runs) polls via the pipeline ``abort`` callback, so the
+    active run halts at its next checkpoint (between items/servers). Also
+    resets the scrape_in_progress setting so a stale flag does not block the
+    next run. Python threads cannot be killed asynchronously, so the run stops
+    cooperatively rather than instantly.
     """
-    log("force_stop_indexing(): reset scrape_in_progress flag")
+    log("force_stop_indexing(): requesting stop of active indexing run")
+    _index_request_stop()
     ADDON.setSetting("scrape_in_progress", "false")
     ADDON.setSetting("force_stop_indexing", "false")
     xbmcgui.Dialog().notification(
         ADDON_NAME,
-        "Force stop requested. Indexing flag reset.",
+        "Stop requested. Indexing will halt at the next checkpoint.",
         xbmcgui.NOTIFICATION_INFO,
         4000,
     )
@@ -189,7 +307,7 @@ def _run_indexing_with_progress(
     canceled = {"canceled": False}
 
     def abort_cb():
-        return dialog.iscanceled() or abort_flag["abort"]
+        return dialog.iscanceled() or abort_flag["abort"] or _index_stop_requested()
 
     def wrapped_target():
         thread_target(abort_cb, progress, result)
@@ -252,6 +370,19 @@ def index(addon_handle, base_url):
     scrape completes before the script exits.
     """
     log(f"index() called: base_url={base_url}")
+
+    # Only one indexing run at a time; if the service or a background run
+    # already holds the lock, do nothing.
+    if not _index_try_acquire():
+        log("index(): indexing already in progress, skipping manual index")
+        xbmcgui.Dialog().notification(
+            ADDON_NAME,
+            "Indexing is already in progress.",
+            xbmcgui.NOTIFICATION_INFO,
+            4000,
+        )
+        return
+
     limit = get_setting_int("max_entries_per_server", 0)
 
     servers = get_servers()
@@ -266,7 +397,7 @@ def index(addon_handle, base_url):
         log("index(): xbmc.Monitor() created")
 
         def abort_cb():
-            return monitor.abortRequested()
+            return monitor.abortRequested() or _index_stop_requested()
 
         log("index(): calling run_universal_pipeline()")
         ADDON.setSetting("scrape_in_progress", "true")
@@ -282,6 +413,7 @@ def index(addon_handle, base_url):
             )
         finally:
             db_manager.close_all()
+            _index_release()
             ADDON.setSetting("scrape_in_progress", "false")
 
         xbmcgui.Dialog().notification(
@@ -319,6 +451,7 @@ def index(addon_handle, base_url):
             )
         finally:
             db_manager.close_all()
+            _index_release()
             ADDON.setSetting("scrape_in_progress", "false")
         result["stats"] = stats
 
@@ -346,9 +479,10 @@ def should_index_on_start():
     if not index_on_start:
         return False, "indexing disabled"
 
-    # If a scrape is currently running, don't start another one
+    # If a scrape is currently running, don't start another one. Check both the
+    # setting (plugin runs) and the shared lock file (service runs).
     scrape_in_progress = get_setting("scrape_in_progress") == "true"
-    if scrape_in_progress:
+    if scrape_in_progress or _index_is_locked():
         return False, "indexing already in progress"
 
     # If the previous scrape did not complete successfully, always re-index
@@ -373,6 +507,12 @@ def _run_background_index(addon_handle, base_url):
     Frequency-aware notifications per user settings.
     """
     log("_run_background_index(): starting background indexing")
+
+    # Only one indexing run at a time across the service and any plugin run.
+    if not _index_try_acquire():
+        log("_run_background_index(): indexing already in progress, skipping")
+        return
+
     limit = get_setting_int("max_entries_per_server", 0)
 
     monitor = xbmc.Monitor()
@@ -431,7 +571,7 @@ def _run_background_index(addon_handle, base_url):
             # shows: no per-item callback currently
 
     def abort_cb():
-        return monitor.abortRequested()
+        return monitor.abortRequested() or _index_stop_requested()
 
     def thread_target():
         log("_run_background_index(): thread started")
@@ -451,9 +591,17 @@ def _run_background_index(addon_handle, base_url):
             )
         finally:
             db_manager.close_all()
+            _index_release()
+            ADDON.setSetting("scrape_in_progress", "false")
 
         if monitor.abortRequested():
             log("_run_background_index(): aborted by Kodi shutdown")
+            if overlay is not None:
+                overlay.close()
+            return
+
+        if _index_stop_requested():
+            log("_run_background_index(): aborted by force stop")
             ADDON.setSetting("scrape_in_progress", "false")
             if overlay is not None:
                 overlay.close()
@@ -625,65 +773,12 @@ def browse_movies(addon_handle, base_url):
             infotag.setInfoLabel("status", item["status"])
         if item.get("homepage"):
             infotag.setInfoLabel("homepage", item["homepage"])
-        ratings = {}
-        try:
-            ratings = json.loads(item.get("ratings") or "{}") or {}
-        except (ValueError, TypeError):
-            ratings = {}
-        if not ratings and item.get("rating") is not None:
-            ratings = {
-                "themoviedb": (
-                    float(item["rating"] or 0),
-                    int(item.get("vote_count") or 0),
-                )
-            }
-        if ratings:
-            norm = {
-                k: (float(v[0]), int(v[1]))
-                for k, v in ratings.items()
-                if isinstance(v, (list, tuple)) and len(v) >= 2
-            }
-            if norm:
-                default = "themoviedb" if "themoviedb" in norm else next(iter(norm))
-                infotag.setRatings(norm, default)
-        if (
-            item.get("anidb_id")
-            or item.get("anilist_id")
-            or item.get("mal_id")
-            or item.get("tmdb_id")
-            or item.get("tvdb_id")
-        ):
-            ids = {}
-            # AniDB is primary UniqueID for anime, then AniList, MAL, TMDB, TVDB
-            if item.get("anidb_id"):
-                ids["anidb"] = str(item["anidb_id"])
-            if item.get("anilist_id"):
-                ids["anilist"] = str(item["anilist_id"])
-            if item.get("mal_id"):
-                ids["mal"] = str(item["mal_id"])
-            if item.get("tmdb_id"):
-                ids["tmdb"] = str(item["tmdb_id"])
-            if item.get("tvdb_id"):
-                ids["tvdb"] = str(item["tvdb_id"])
-            primary = (
-                "anidb"
-                if item.get("anidb_id")
-                else (
-                    "anilist"
-                    if item.get("anilist_id")
-                    else (
-                        "mal" if item.get("mal_id") else ("tmdb" if item.get("tmdb_id") else "tvdb")
-                    )
-                )
-            )
-            infotag.setUniqueIDs(ids, primary)
+        _apply_ratings(infotag, item)
+        _apply_unique_ids(infotag, item)
         if item.get("uniqueids"):
-            try:
-                uid = json.loads(item["uniqueids"])
-                if uid.get("imdb"):
-                    infotag.setUniqueIDs({"imdb": uid["imdb"]}, "imdb")
-            except (ValueError, TypeError):
-                pass
+            uid = _safe_json(item.get("uniqueids"), {})
+            if uid.get("imdb"):
+                infotag.setUniqueIDs({"imdb": uid["imdb"]}, "imdb")
         if item.get("mpaa"):
             infotag.setMpaa(item["mpaa"])
         if item.get("setid"):
@@ -697,41 +792,14 @@ def browse_movies(addon_handle, base_url):
             listitem.setArt(art)
         _expose_available_art(listitem, item)
 
-        cast_raw = item.get("cast")
-        if cast_raw:
-            try:
-                cast_list = json.loads(cast_raw) if isinstance(cast_raw, str) else cast_raw
-                actors = [
-                    xbmc.Actor(
-                        c.get("name", "") if isinstance(c, dict) else "",
-                        c.get("role", "") if isinstance(c, dict) else "",
-                        c.get("order", 0) if isinstance(c, dict) else 0,
-                        c.get("thumbnail", "") if isinstance(c, dict) else "",
-                    )
-                    for c in (cast_list or [])
-                    if isinstance(c, dict)
-                ]
-                if actors:
-                    infotag.setCast(actors)
-            except (ValueError, TypeError):
-                pass
+        _apply_cast(infotag, item.get("cast"))
 
         # Expose TMDB/TVDB ids so Kodi/TMDb Helper can match this item
         listitem.setProperty("tmdb_id", str(item.get("tmdb_id") or ""))
         listitem.setProperty("tvdb_id", str(item.get("tvdb_id") or ""))
         if item.get("anime"):
             listitem.setProperty("anime", str(item["anime"]))
-        # AniDB is primary UniqueID for anime, then AniList, MAL, TMDB, TVDB
-        if item.get("anidb_id"):
-            listitem.setProperty("UniqueID.anidb", str(item["anidb_id"]))
-        if item.get("anilist_id"):
-            listitem.setProperty("UniqueID.anilist", str(item["anilist_id"]))
-        if item.get("mal_id"):
-            listitem.setProperty("UniqueID.mal", str(item["mal_id"]))
-        if item.get("tmdb_id"):
-            listitem.setProperty("UniqueID.tmdb", str(item["tmdb_id"]))
-        if item.get("tvdb_id"):
-            listitem.setProperty("UniqueID.tvdb", str(item["tvdb_id"]))
+        _apply_unique_id_properties(listitem, item)
         if item.get("year"):
             listitem.setProperty("year", str(item["year"]))
         if item.get("mpaa"):
@@ -739,12 +807,9 @@ def browse_movies(addon_handle, base_url):
         if item.get("trailer"):
             listitem.setProperty("trailer", item["trailer"])
         if item.get("collection"):
-            try:
-                coll = json.loads(item["collection"])
-                if coll.get("name"):
-                    listitem.setProperty("collection", coll["name"])
-            except (ValueError, TypeError):
-                pass
+            coll = _safe_json(item.get("collection"), {})
+            if coll.get("name"):
+                listitem.setProperty("collection", coll["name"])
 
         # Playable: route through this addon's play action
         tmdb_id = item.get("tmdb_id")
@@ -782,81 +847,24 @@ def browse(addon_handle, base_url):
     # Set view mode so root folder icons show in row/list views
     xbmc.executebuiltin("Container.SetViewMode(500)")
 
-    # Movies folder
-    movies_url = build_url(base_url, action="browse_movies")
-    movies_icon = xbmcvfs.translatePath(
-        str(Path(ADDON.getAddonInfo("path")) / "resources" / "icons" / "movies.png")
-    )
-    movies_item = xbmcgui.ListItem("Movies")
-    movies_item.setProperty("IsFolder", "true")
-    movies_item.setArt({"icon": movies_icon, "thumb": movies_icon, "poster": movies_icon})
-    xbmcplugin.addDirectoryItem(
-        handle=addon_handle,
-        url=movies_url,
-        listitem=movies_item,
-        isFolder=True,
-    )
+    def _add(label, action, icon_name, is_folder):
+        item = xbmcgui.ListItem(label)
+        if is_folder:
+            item.setProperty("IsFolder", "true")
+        icon = _icon(icon_name)
+        item.setArt({"icon": icon, "thumb": icon, "poster": icon})
+        xbmcplugin.addDirectoryItem(
+            handle=addon_handle,
+            url=build_url(base_url, action=action),
+            listitem=item,
+            isFolder=is_folder,
+        )
 
-    # Shows folder
-    shows_url = build_url(base_url, action="browse_tv")
-    shows_icon = xbmcvfs.translatePath(
-        str(Path(ADDON.getAddonInfo("path")) / "resources" / "icons" / "shows.png")
-    )
-    shows_item = xbmcgui.ListItem("Shows")
-    shows_item.setProperty("IsFolder", "true")
-    shows_item.setArt({"icon": shows_icon, "thumb": shows_icon, "poster": shows_icon})
-    xbmcplugin.addDirectoryItem(
-        handle=addon_handle,
-        url=shows_url,
-        listitem=shows_item,
-        isFolder=True,
-    )
-
-    # Update Library item
-    update_library_url = build_url(base_url, action="index")
-    update_library_icon = xbmcvfs.translatePath(
-        str(Path(ADDON.getAddonInfo("path")) / "resources" / "icons" / "settings.png")
-    )
-    update_library_item = xbmcgui.ListItem("Update Library")
-    update_library_item.setArt(
-        {"icon": update_library_icon, "thumb": update_library_icon, "poster": update_library_icon}
-    )
-    xbmcplugin.addDirectoryItem(
-        handle=addon_handle,
-        url=update_library_url,
-        listitem=update_library_item,
-        isFolder=False,
-    )
-
-    # Force Stop Indexing item
-    force_stop_url = build_url(base_url, action="force_stop_indexing")
-    force_stop_icon = xbmcvfs.translatePath(
-        str(Path(ADDON.getAddonInfo("path")) / "resources" / "icons" / "settings.png")
-    )
-    force_stop_item = xbmcgui.ListItem("Force Stop Indexing")
-    force_stop_item.setArt(
-        {"icon": force_stop_icon, "thumb": force_stop_icon, "poster": force_stop_icon}
-    )
-    xbmcplugin.addDirectoryItem(
-        handle=addon_handle,
-        url=force_stop_url,
-        listitem=force_stop_item,
-        isFolder=False,
-    )
-
-    # Settings item
-    settings_url = build_url(base_url, action="open_settings")
-    settings_icon = xbmcvfs.translatePath(
-        str(Path(ADDON.getAddonInfo("path")) / "resources" / "icons" / "settings.png")
-    )
-    settings_item = xbmcgui.ListItem("Settings")
-    settings_item.setArt({"icon": settings_icon, "thumb": settings_icon, "poster": settings_icon})
-    xbmcplugin.addDirectoryItem(
-        handle=addon_handle,
-        url=settings_url,
-        listitem=settings_item,
-        isFolder=False,
-    )
+    _add("Movies", "browse_movies", "movies.png", True)
+    _add("Shows", "browse_tv", "shows.png", True)
+    _add("Update", "index", "update.jpg", False)
+    _add("Force Stop", "force_stop_indexing", "stop.jpg", False)
+    _add("Settings", "open_settings", "settings.png", False)
 
     xbmcplugin.endOfDirectory(addon_handle, succeeded=True)
 
@@ -1024,65 +1032,12 @@ def browse_tvshows(addon_handle, base_url):
             infotag.setUserRating(round(show["rating"]))
         if show.get("vote_count") is not None:
             infotag.setTop250(0)
-        ratings = {}
-        try:
-            ratings = json.loads(show.get("ratings") or "{}") or {}
-        except (ValueError, TypeError):
-            ratings = {}
-        if not ratings and show.get("rating") is not None:
-            ratings = {
-                "themoviedb": (
-                    float(show["rating"] or 0),
-                    int(show.get("vote_count") or 0),
-                )
-            }
-        if ratings:
-            norm = {
-                k: (float(v[0]), int(v[1]))
-                for k, v in ratings.items()
-                if isinstance(v, (list, tuple)) and len(v) >= 2
-            }
-            if norm:
-                default = "themoviedb" if "themoviedb" in norm else next(iter(norm))
-                infotag.setRatings(norm, default)
-        if (
-            show.get("anidb_id")
-            or show.get("anilist_id")
-            or show.get("mal_id")
-            or show.get("tmdb_id")
-            or show.get("tvdb_id")
-        ):
-            ids = {}
-            # AniDB is primary UniqueID for anime, then AniList, MAL, TMDB, TVDB
-            if show.get("anidb_id"):
-                ids["anidb"] = str(show["anidb_id"])
-            if show.get("anilist_id"):
-                ids["anilist"] = str(show["anilist_id"])
-            if show.get("mal_id"):
-                ids["mal"] = str(show["mal_id"])
-            if show.get("tmdb_id"):
-                ids["tmdb"] = str(show["tmdb_id"])
-            if show.get("tvdb_id"):
-                ids["tvdb"] = str(show["tvdb_id"])
-            primary = (
-                "anidb"
-                if show.get("anidb_id")
-                else (
-                    "anilist"
-                    if show.get("anilist_id")
-                    else (
-                        "mal" if show.get("mal_id") else ("tmdb" if show.get("tmdb_id") else "tvdb")
-                    )
-                )
-            )
-            infotag.setUniqueIDs(ids, primary)
+        _apply_ratings(infotag, show)
+        _apply_unique_ids(infotag, show)
         if show.get("uniqueids"):
-            try:
-                uid = json.loads(show["uniqueids"])
-                if uid.get("imdb"):
-                    infotag.setUniqueIDs({"imdb": uid["imdb"]}, "imdb")
-            except (ValueError, TypeError):
-                pass
+            uid = _safe_json(show.get("uniqueids"), {})
+            if uid.get("imdb"):
+                infotag.setUniqueIDs({"imdb": uid["imdb"]}, "imdb")
         if show.get("mpaa"):
             infotag.setMpaa(show["mpaa"])
         if show.get("status"):
@@ -1119,41 +1074,14 @@ def browse_tvshows(addon_handle, base_url):
             listitem.setArt(art)
         _expose_available_art(listitem, show)
 
-        cast_raw = show.get("cast")
-        if cast_raw:
-            try:
-                cast_list = json.loads(cast_raw) if isinstance(cast_raw, str) else cast_raw
-                actors = [
-                    xbmc.Actor(
-                        c.get("name", "") if isinstance(c, dict) else "",
-                        c.get("role", "") if isinstance(c, dict) else "",
-                        c.get("order", 0) if isinstance(c, dict) else 0,
-                        c.get("thumbnail", "") if isinstance(c, dict) else "",
-                    )
-                    for c in (cast_list or [])
-                    if isinstance(c, dict)
-                ]
-                if actors:
-                    infotag.setCast(actors)
-            except (ValueError, TypeError):
-                pass
+        _apply_cast(infotag, show.get("cast"))
 
         # Properties
         listitem.setProperty("tmdb_id", str(show.get("tmdb_id") or ""))
         listitem.setProperty("tvdb_id", str(show.get("tvdb_id") or ""))
         if show.get("anime"):
             listitem.setProperty("anime", str(show["anime"]))
-        # AniDB is primary UniqueID for anime, then AniList, MAL, TMDB, TVDB
-        if show.get("anidb_id"):
-            listitem.setProperty("UniqueID.anidb", str(show["anidb_id"]))
-        if show.get("anilist_id"):
-            listitem.setProperty("UniqueID.anilist", str(show["anilist_id"]))
-        if show.get("mal_id"):
-            listitem.setProperty("UniqueID.mal", str(show["mal_id"]))
-        if show.get("tmdb_id"):
-            listitem.setProperty("UniqueID.tmdb", str(show["tmdb_id"]))
-        if show.get("tvdb_id"):
-            listitem.setProperty("UniqueID.tvdb", str(show["tvdb_id"]))
+        _apply_unique_id_properties(listitem, show)
         if show.get("year"):
             listitem.setProperty("year", str(show["year"]))
         if show.get("mpaa"):
@@ -1161,12 +1089,9 @@ def browse_tvshows(addon_handle, base_url):
         if show.get("trailer"):
             listitem.setProperty("trailer", show["trailer"])
         if show.get("collection"):
-            try:
-                coll = json.loads(show["collection"])
-                if coll.get("name"):
-                    listitem.setProperty("collection", coll["name"])
-            except (ValueError, TypeError):
-                pass
+            coll = _safe_json(show.get("collection"), {})
+            if coll.get("name"):
+                listitem.setProperty("collection", coll["name"])
 
         # Browse into seasons of this show
         seasons_url = build_url(base_url, action="browse_seasons", show_tmdb_id=str(show["id"]))
@@ -1337,26 +1262,7 @@ def browse_episodes(addon_handle, base_url, show_tmdb_id_str, season_str):
             listitem.setArt(art)
 
         # Cast (guest stars)
-        ep_cast_raw = ep.get("cast")
-        if ep_cast_raw:
-            try:
-                ep_cast_list = (
-                    json.loads(ep_cast_raw) if isinstance(ep_cast_raw, str) else ep_cast_raw
-                )
-                actors = [
-                    xbmc.Actor(
-                        c.get("name", "") if isinstance(c, dict) else "",
-                        c.get("role", "") if isinstance(c, dict) else "",
-                        c.get("order", 0) if isinstance(c, dict) else 0,
-                        c.get("thumbnail", "") if isinstance(c, dict) else "",
-                    )
-                    for c in (ep_cast_list or [])
-                    if isinstance(c, dict)
-                ]
-                if actors:
-                    infotag.setCast(actors)
-            except (ValueError, TypeError):
-                pass
+        _apply_cast(infotag, ep.get("cast"))
 
         if ep.get("writers"):
             infotag.setWriters(ep["writers"].split(", "))

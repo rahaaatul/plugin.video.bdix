@@ -8,6 +8,26 @@ Single-table design: one media row per item (movie or show, distinguished by
 
 from resources.lib.db.base import QUALITY_RANK, _BaseDB
 
+# Shared SELECT column list for media queries (get_media / list_media).
+_MEDIA_BASE_COLS = (
+    "m.id, m.tmdb_id, m.tvdb_id, m.type, m.title, m.original_title, m.year,"
+    " m.poster, m.poster_url, m.backdrop_url, m.plot, m.tagline, m.rating,"
+    " m.vote_count, m.genres, m.studio, m.country, m.runtime, m.premiered,"
+    " m.mpaa, m.trailer, m.artwork, m.collection,"
+    ' m."cast", m.writers, m.directors, m.ratings, m.tags, m.uniqueids,'
+    " m.top250, m.anime, m.anidb_id, m.anilist_id, m.mal_id,"
+    " m.budget, m.revenue, m.popularity, m.original_language,"
+    " m.spoken_languages, m.status, m.homepage,"
+    " m.seasons_count, m.in_production, m.languages, m.networks,"
+    " m.last_air_date, m.next_episode_to_air, m.number_of_episodes,"
+    " m.created_by, m.content_ratings, m.updated"
+)
+
+
+def _rows_as_dicts(cursor):
+    """Materialize all remaining rows of a cursor as a list of dicts."""
+    return [dict(row) for row in cursor.fetchall()]
+
 
 class MediaDatabase(_BaseDB):
     """SQLite store for scraped movies, TV shows, seasons, and episodes."""
@@ -336,19 +356,7 @@ class MediaDatabase(_BaseDB):
         if lookup_column is None:
             return None
 
-        base_cols = (
-            "m.id, m.tmdb_id, m.tvdb_id, m.type, m.title, m.original_title, m.year,"
-            " m.poster, m.poster_url, m.backdrop_url, m.plot, m.tagline, m.rating,"
-            " m.vote_count, m.genres, m.studio, m.country, m.runtime, m.premiered,"
-            " m.mpaa, m.trailer, m.artwork, m.collection,"
-            ' m."cast", m.writers, m.directors, m.ratings, m.tags, m.uniqueids,'
-            " m.top250, m.anime, m.anidb_id, m.anilist_id, m.mal_id,"
-            " m.budget, m.revenue, m.popularity, m.original_language,"
-            " m.spoken_languages, m.status, m.homepage,"
-            " m.seasons_count, m.in_production, m.languages, m.networks,"
-            " m.last_air_date, m.next_episode_to_air, m.number_of_episodes,"
-            " m.homepage, m.created_by, m.content_ratings, m.updated"
-        )
+        base_cols = _MEDIA_BASE_COLS
 
         if type is not None:
             cur.execute(
@@ -385,7 +393,7 @@ class MediaDatabase(_BaseDB):
                 """,
                 (result["id"],),
             )
-            result["sources"] = [dict(r) for r in cur.fetchall()]
+            result["sources"] = _rows_as_dicts(cur)
             return result
         return None
 
@@ -407,19 +415,7 @@ class MediaDatabase(_BaseDB):
             limit_clause = " LIMIT ?"
             params.append(limit)
 
-        base_cols = (
-            "m.id, m.tmdb_id, m.tvdb_id, m.type, m.title, m.original_title, m.year,"
-            " m.poster, m.poster_url, m.backdrop_url, m.plot, m.tagline, m.rating,"
-            " m.vote_count, m.genres, m.studio, m.country, m.runtime, m.premiered,"
-            " m.mpaa, m.trailer, m.artwork, m.collection,"
-            ' m."cast", m.writers, m.directors, m.ratings, m.tags, m.uniqueids,'
-            " m.top250, m.anime, m.anidb_id, m.anilist_id, m.mal_id,"
-            " m.budget, m.revenue, m.popularity, m.original_language,"
-            " m.spoken_languages, m.status, m.homepage,"
-            " m.seasons_count, m.in_production, m.languages, m.networks,"
-            " m.last_air_date, m.next_episode_to_air, m.number_of_episodes,"
-            " m.created_by, m.content_ratings, m.updated"
-        )
+        base_cols = _MEDIA_BASE_COLS
 
         cur = self.connection.cursor()
         cur.execute(
@@ -436,7 +432,7 @@ class MediaDatabase(_BaseDB):
             """,
             tuple(params),
         )
-        return [dict(row) for row in cur.fetchall()]
+        return _rows_as_dicts(cur)
 
     def add_source(self, media_id, server, path, url, quality=None):
         rank = QUALITY_RANK.get((quality or "").lower(), 0)
@@ -459,7 +455,7 @@ class MediaDatabase(_BaseDB):
             FROM media m JOIN sources s ON s.media_id = m.id
             """
         )
-        return [dict(row) for row in cur.fetchall()]
+        return _rows_as_dicts(cur)
 
     def get_sources_for_media(self, media_id):
         """Return all sources for a media item, ordered by rank then id."""
@@ -473,7 +469,7 @@ class MediaDatabase(_BaseDB):
             """,
             (media_id,),
         )
-        return [dict(row) for row in cur.fetchall()]
+        return _rows_as_dicts(cur)
 
     def get_sources_by_url(self, url):
         """Return sources (server, path, url, quality) matching a URL."""
@@ -487,7 +483,7 @@ class MediaDatabase(_BaseDB):
             """,
             (url,),
         )
-        return [dict(row) for row in cur.fetchall()]
+        return _rows_as_dicts(cur)
 
     def update_source_url(self, old_url, new_url):
         cur = self.connection.cursor()
@@ -507,7 +503,7 @@ class MediaDatabase(_BaseDB):
             FROM episodes
             """
         )
-        return [dict(row) for row in cur.fetchall()]
+        return _rows_as_dicts(cur)
 
     # --- seasons ---
 
@@ -540,7 +536,7 @@ class MediaDatabase(_BaseDB):
             """,
             (media_id,),
         )
-        return [dict(row) for row in cur.fetchall()]
+        return _rows_as_dicts(cur)
 
     # --- episodes ---
 
@@ -653,7 +649,7 @@ class MediaDatabase(_BaseDB):
             """,
             (media_id, season),
         )
-        return [dict(row) for row in cur.fetchall()]
+        return _rows_as_dicts(cur)
 
     # --- scanned folders ---
 

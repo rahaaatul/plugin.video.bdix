@@ -14,6 +14,7 @@ import sqlite3
 import xbmc
 
 from resources.lib.core.http import HttpClient
+from resources.lib.core.indexlock import release, stop_requested, try_acquire
 from resources.lib.core.settings import get_setting_int, is_indexing_error_notifications_enabled
 from resources.lib.core.telemetry import log, log_and_notify, log_exception
 from resources.lib.db.manager import DatabaseManager
@@ -22,6 +23,19 @@ from resources.lib.scrape.pipelines.universal_pipeline import run_universal_pipe
 
 def run_indexing_cycle(addon, db_path):
     limit = get_setting_int(addon, "max_entries_per_server", 0)
+
+    # Only one indexing run may execute at a time across the service and any
+    # plugin-triggered run. If another run holds the lock, skip this cycle.
+    if not try_acquire():
+        log("BDIX service: indexing already in progress, skipping cycle", addon=addon)
+        return {
+            "servers_scraped": 0,
+            "movies_stored": 0,
+            "shows_found": 0,
+            "episodes_stored": 0,
+            "sources_added": 0,
+            "errors": [],
+        }
 
     http_client = HttpClient()
     db = DatabaseManager(db_path)
@@ -39,6 +53,7 @@ def run_indexing_cycle(addon, db_path):
             db_manager=db,
             addon=addon,
             limit=limit,
+            abort=stop_requested,
         )
         if isinstance(result, dict):
             stats.update(result)
@@ -70,6 +85,7 @@ def run_indexing_cycle(addon, db_path):
         )
     finally:
         db.close_all()
+        release()
     scrape_complete = not stats.get("errors")
     addon.setSetting("scrape_complete", "true" if scrape_complete else "false")
     if scrape_complete:

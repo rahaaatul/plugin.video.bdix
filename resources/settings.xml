@@ -4,7 +4,7 @@
     <setting id="index_on_start" type="bool" label="Index on startup" default="true" help="Scan all servers when the addon launches."/>
     <setting id="scrape_complete" type="bool" label="Last indexing run completed" visible="false" default="false"/>
     <setting id="scrape_in_progress" type="bool" label="Indexing running" visible="false" default="false"/>
-    <setting id="force_stop_indexing" type="bool" label="Force stop indexing" visible="false" default="false"/>
+    <setting id="force_stop_indexing" type="bool" label="Force Stop" visible="false" default="false"/>
     <setting id="auto_index" type="bool" label="Automatic indexing" default="true" help="Re-index servers on a recurring schedule."/>
     <setting type="lsep" label="Schedule"/>
     <setting id="index_interval_type" type="labelenum" label="Index every" default="hours" values="hours|days|weeks|months"/>
