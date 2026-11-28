@@ -3,8 +3,7 @@ BDIX db — persistence layer.
 
 Subpackages:
     db.base    — _BaseDB, QUALITY_RANK (shared SQLite helpers)
-    db.media   — MediaDatabase (movies + TV shows)
-    db.shows   — ShowDatabase
+    db.media   — MediaDatabase (movies + TV shows + seasons + episodes)
     db.manager — DatabaseManager (per-year multi-DB coordinator)
 """
 

@@ -285,8 +285,7 @@ def run_doctor():
 
     # Mock Kodi modules not needed here — we use real xbmc/xbmcaddon
     db_manager = DatabaseManager(DB_PATH)
-    Path(db_manager.movies_dir).parent.mkdir(parents=True, exist_ok=True)
-    Path(db_manager.shows_dir).parent.mkdir(parents=True, exist_ok=True)
+    Path(db_manager.dbs_dir).parent.mkdir(parents=True, exist_ok=True)
 
     http_client = HttpClient()
     db = db_manager

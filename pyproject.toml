@@ -5,10 +5,6 @@ description = "BDIX Kodi add-on — local library for BDIX h5ai servers"
 requires-python = ">=3.8"
 dependencies = []
 
-[build-system]
-requires = ["setuptools>=61.0"]
-build-backend = "setuptools.build_meta"
-
 [tool.ruff]
 line-length = 100
 target-version = "py38"
@@ -27,7 +23,7 @@ extra-standard-library = ["xbmc", "xbmcaddon", "xbmcgui", "xbmcplugin", "xbmcvfs
 testpaths = ["tests"]
 python_files = "test_*.py"
 python_functions = "test_*"
-addopts = "-q"
+addopts = "-q --cov=resources --cov=addon --cov=service"
 
 [tool.pyrefly]
 project-includes = [
@@ -35,3 +31,9 @@ project-includes = [
     "**/*.ipynb",
 ]
 search-path = ["stubs"]
+
+[dependency-groups]
+dev = ["pytest>=7", "requests>=2.0", "urllib3>=1.26", "pytest-cov>=4", "ruff>=0.9", "pyrefly>=1.0"]
+
+[tool.uv]
+package = false

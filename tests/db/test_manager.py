@@ -48,7 +48,7 @@ def test_manager_get_movie_across_years():
 
 
 def test_manager_upsert_movie_returns_id():
-    """upsert_movie returns the row id, not the tmdb_id."""
+    """upsert_media returns the row id, not the tmdb_id."""
     tmpdir = tempfile.mkdtemp()
     try:
         db = DatabaseManager(tmpdir)
@@ -62,15 +62,15 @@ def test_manager_upsert_movie_returns_id():
         shutil.rmtree(tmpdir, ignore_errors=True)
 
 
-def test_manager_add_source_uses_movie_id():
-    """add_source takes movie_id (row id), not tmdb_id."""
+def test_manager_add_source_uses_media_id():
+    """add_source takes media_id (row id), not tmdb_id."""
     tmpdir = tempfile.mkdtemp()
     try:
         db = DatabaseManager(tmpdir)
         try:
-            movie_id = db.upsert_media(tmdb_id=1, year=2026, title="Movie")
+            media_id = db.upsert_media(tmdb_id=1, year=2026, title="Movie")
             source_id = db.add_source(
-                media_id=movie_id,
+                media_id=media_id,
                 year=2026,
                 server="srv",
                 path="/p.mkv",
@@ -90,8 +90,8 @@ def test_manager_list_tvshows_across_years():
     try:
         db = DatabaseManager(tmpdir)
         try:
-            db.upsert_tvshow(tmdb_id=1, year=2026, title="Show 2026")
-            db.upsert_tvshow(tmdb_id=2, year=2025, title="Show 2025")
+            db.upsert_media(type="show", tmdb_id=1, year=2026, title="Show 2026")
+            db.upsert_media(type="show", tmdb_id=2, year=2025, title="Show 2025")
 
             shows = db.list_tvshows()
             assert len(shows) == 2
@@ -104,12 +104,12 @@ def test_manager_list_tvshows_across_years():
 
 
 def test_manager_upsert_tvshow_returns_id():
-    """upsert_tvshow returns the row id, not the tmdb_id."""
+    """upsert_media(type="show") returns the row id, not the tmdb_id."""
     tmpdir = tempfile.mkdtemp()
     try:
         db = DatabaseManager(tmpdir)
         try:
-            show_id = db.upsert_tvshow(tmdb_id=1, year=2026, title="Show")
+            show_id = db.upsert_media(type="show", tmdb_id=1, year=2026, title="Show")
             assert isinstance(show_id, int)
             assert show_id > 0
         finally:
@@ -118,14 +118,14 @@ def test_manager_upsert_tvshow_returns_id():
         shutil.rmtree(tmpdir, ignore_errors=True)
 
 
-def test_manager_upsert_season_uses_show_id():
-    """upsert_season takes show_id (row id), not show_tmdb_id."""
+def test_manager_upsert_season_uses_media_id():
+    """upsert_season takes media_id (row id), not show_id."""
     tmpdir = tempfile.mkdtemp()
     try:
         db = DatabaseManager(tmpdir)
         try:
-            show_id = db.upsert_tvshow(tmdb_id=2, year=2026, title="Show")
-            season_id = db.upsert_season(show_id=show_id, year=2026, season=1, title="Season 1")
+            media_id = db.upsert_media(type="show", tmdb_id=2, year=2026, title="Show")
+            season_id = db.upsert_season(media_id=media_id, year=2026, season=1, title="Season 1")
             assert season_id is not None
         finally:
             db.close_all()
@@ -133,16 +133,16 @@ def test_manager_upsert_season_uses_show_id():
         shutil.rmtree(tmpdir, ignore_errors=True)
 
 
-def test_manager_upsert_episode_uses_show_id():
-    """upsert_episode takes show_id (row id), not show_tmdb_id."""
+def test_manager_upsert_episode_uses_media_id():
+    """upsert_episode takes media_id (row id), not show_id."""
     tmpdir = tempfile.mkdtemp()
     try:
         db = DatabaseManager(tmpdir)
         try:
-            show_id = db.upsert_tvshow(tmdb_id=2, year=2026, title="Show")
-            db.upsert_season(show_id=show_id, year=2026, season=1)
+            media_id = db.upsert_media(type="show", tmdb_id=2, year=2026, title="Show")
+            db.upsert_season(media_id=media_id, year=2026, season=1)
             ep_id = db.upsert_episode(
-                show_id=show_id,
+                media_id=media_id,
                 year=2026,
                 season=1,
                 episode=1,
@@ -162,18 +162,18 @@ def test_manager_update_source_url_both_databases():
     try:
         db = DatabaseManager(tmpdir)
         try:
-            movie_id = db.upsert_media(tmdb_id=1, year=2026, title="Movie")
+            media_id = db.upsert_media(tmdb_id=1, year=2026, title="Movie")
             db.add_source(
-                media_id=movie_id,
+                media_id=media_id,
                 year=2026,
                 server="srv",
                 path="/p.mkv",
                 url="http://old/url.mkv",
                 quality="720p",
             )
-            show_id = db.upsert_tvshow(tmdb_id=2, year=2026, title="Show")
+            show_id = db.upsert_media(type="show", tmdb_id=2, year=2026, title="Show")
             db.upsert_episode(
-                show_id=show_id,
+                media_id=show_id,
                 year=2026,
                 season=1,
                 episode=1,

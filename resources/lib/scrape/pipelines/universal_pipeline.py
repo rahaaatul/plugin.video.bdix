@@ -43,32 +43,20 @@ def run_universal_pipeline(
 
     db_manager._ensure_dirs()
 
-    movie_dbs = {}
-    show_dbs = {}
+    dbs = {}
 
-    def _get_movie_db(year):
-        if year not in movie_dbs:
-            movie_dbs[year] = db_manager.get_movie_db(year)
-        return movie_dbs[year]
-
-    def _get_show_db(year):
-        if year not in show_dbs:
-            show_dbs[year] = db_manager.get_show_db(year)
-        return show_dbs[year]
+    def _get_db(year):
+        if year not in dbs:
+            dbs[year] = db_manager.get_db(year)
+        return dbs[year]
 
     def _close_all():
-        for db in movie_dbs.values():
+        for db in dbs.values():
             try:
                 db.close()
             except sqlite3.Error:
                 pass
-        for db in show_dbs.values():
-            try:
-                db.close()
-            except sqlite3.Error:
-                pass
-        movie_dbs.clear()
-        show_dbs.clear()
+        dbs.clear()
 
     # Shared state protected by locks for concurrent access
     seen_shows = {}
@@ -148,8 +136,7 @@ def run_universal_pipeline(
                             item,
                             tmdb,
                             addon,
-                            _get_show_db,
-                            _get_movie_db,
+                            _get_db,
                             seen_shows,
                             seen_shows_lock,
                             seen_seasons,
@@ -162,7 +149,7 @@ def run_universal_pipeline(
                             item,
                             tmdb,
                             addon,
-                            _get_movie_db,
+                            _get_db,
                             _inc,
                             movie_progress_callback,
                         )
@@ -200,7 +187,7 @@ def run_universal_pipeline(
                 if fyear is None:
                     continue
                 try:
-                    fdb = _get_movie_db(fyear)
+                    fdb = _get_db(fyear)
                     fdb.upsert_scanned_folder(
                         folder_path=folder.get("rel_path", ""),
                         folder_type="folder",
@@ -323,7 +310,7 @@ def _process_movie_item(
     item,
     tmdb,
     addon,
-    get_movie_db,
+    get_db,
     inc,
     movie_progress_callback,
 ):
@@ -346,7 +333,7 @@ def _process_movie_item(
             log("BDIX: missing year, skipping item", xbmc.LOGWARNING)
             return
 
-    db = get_movie_db(year)
+    db = get_db(year)
     _movie_existed = db.get_media(tmdb_id=meta["tmdb_id"], type="movie") is not None
 
     movie_row_id = db.upsert_media(
@@ -434,8 +421,7 @@ def _process_show_item(
     item,
     tmdb,
     addon,
-    get_show_db,
-    get_movie_db,
+    get_db,
     seen_shows,
     seen_shows_lock,
     seen_seasons,
@@ -481,8 +467,9 @@ def _process_show_item(
                 cached = seen_shows[show_title]
                 show_id = cached.get("show_id")
             else:
-                show_db = get_show_db(show_year)
-                show_id = show_db.upsert_tvshow(
+                db = get_db(show_year)
+                show_id = db.upsert_media(
+                    type="show",
                     tmdb_id=tmdb_id,
                     tvdb_id=tvdb_id,
                     title=show_details.get("title", show_title),
@@ -524,7 +511,6 @@ def _process_show_item(
                     anidb_id=show_meta["anidb_id"],
                     anilist_id=show_meta["anilist_id"],
                     mal_id=show_meta["mal_id"],
-                    type=show_meta.get("show_type"),
                     original_language=show_meta.get("show_original_language"),
                     in_production=show_meta.get("show_in_production"),
                     languages=show_meta.get("show_languages"),
@@ -569,7 +555,7 @@ def _process_show_item(
         log("BDIX: season/episode missing, skipping episode storage", xbmc.LOGWARNING)
         return
 
-    show_db = get_show_db(show_year)
+    db = get_db(show_year)
 
     season_key = (show_title, season)
     with seen_seasons_lock:
@@ -586,8 +572,8 @@ def _process_show_item(
             season_poster = season_details.get("poster_url") if season_details else None
             season_plot = season_details.get("overview") if season_details else None
             season_ep_count = season_details.get("episode_count") if season_details else None
-            show_db.upsert_season(
-                show_id=show_id,
+            db.upsert_season(
+                media_id=show_id,
                 season=season,
                 title=season_title,
                 poster_url=season_poster,
@@ -611,8 +597,8 @@ def _process_show_item(
     ep_cast = show_meta.get("ep_cast")
 
     if show_id is not None:
-        show_db.upsert_episode(
-            show_id=show_id,
+        db.upsert_episode(
+            media_id=show_id,
             season=season,
             episode=episode,
             title=ep_title,

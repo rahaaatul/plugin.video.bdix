@@ -1,15 +1,16 @@
 """
-BDIX db.media — MediaDatabase: SQLite store for scraped media (movies + shows).
+BDIX db.media — MediaDatabase: SQLite store for scraped media (movies + TV shows),
+seasons, episodes, download sources, and scanned folders.
 
-Extracted from resources/lib/database.py as part of the file/folder
-reorganisation. No logic changes — pure structural split.
+Single-table design: one media row per item (movie or show, distinguished by
+``type``).  Seasons and episodes live in child tables keyed by media id.
 """
 
 from resources.lib.db.base import QUALITY_RANK, _BaseDB
 
 
 class MediaDatabase(_BaseDB):
-    """SQLite store for scraped movies and TV shows."""
+    """SQLite store for scraped movies, TV shows, seasons, and episodes."""
 
     def _create_schema(self):
         cur = self.connection.cursor()
@@ -57,6 +58,15 @@ class MediaDatabase(_BaseDB):
                 spoken_languages TEXT,
                 status         TEXT,
                 homepage       TEXT,
+                seasons_count  INTEGER,
+                in_production   INTEGER DEFAULT 0,
+                languages   TEXT,
+                networks   TEXT,
+                last_air_date   TEXT,
+                next_episode_to_air TEXT,
+                number_of_episodes INTEGER,
+                created_by   TEXT,
+                content_ratings   TEXT,
                 updated        TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )
             """
@@ -84,6 +94,58 @@ class MediaDatabase(_BaseDB):
         cur.execute("CREATE INDEX IF NOT EXISTS idx_media_type ON media(type)")
         cur.execute(
             """
+            CREATE TABLE IF NOT EXISTS seasons (
+                id             INTEGER PRIMARY KEY AUTOINCREMENT,
+                media_id       INTEGER NOT NULL,
+                season         INTEGER NOT NULL,
+                title          TEXT,
+                poster_url     TEXT,
+                plot           TEXT,
+                episode_count  INTEGER DEFAULT 0,
+                updated        TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (media_id) REFERENCES media(id) ON DELETE CASCADE,
+                UNIQUE (media_id, season)
+            )
+            """
+        )
+        cur.execute(
+            """
+            CREATE TABLE IF NOT EXISTS episodes (
+                id             INTEGER PRIMARY KEY AUTOINCREMENT,
+                media_id       INTEGER NOT NULL,
+                season         INTEGER NOT NULL,
+                episode        INTEGER NOT NULL,
+                title          TEXT,
+                plot           TEXT,
+                rating         REAL,
+                vote_count     INTEGER,
+                air_date       TEXT,
+                poster_url     TEXT,
+                backdrop_url   TEXT,
+                url            TEXT NOT NULL,
+                quality        TEXT,
+                rank           INTEGER NOT NULL DEFAULT 0,
+                uniqueids      TEXT,
+                cast           TEXT,
+                writers        TEXT,
+                directors      TEXT,
+                runtime        INTEGER,
+                episode_type   TEXT,
+                production_code TEXT,
+                guest_stars    TEXT,
+                updated        TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (media_id) REFERENCES media(id) ON DELETE CASCADE,
+                UNIQUE (media_id, season, episode)
+            )
+            """
+        )
+        cur.execute("CREATE INDEX IF NOT EXISTS idx_seasons_media ON seasons(media_id, season)")
+        cur.execute(
+            "CREATE INDEX IF NOT EXISTS idx_episodes_media_season_ep "
+            "ON episodes(media_id, season, episode)"
+        )
+        cur.execute(
+            """
             CREATE TABLE IF NOT EXISTS scanned_folders (
                 folder_path TEXT NOT NULL,
                 folder_type TEXT NOT NULL,
@@ -96,7 +158,8 @@ class MediaDatabase(_BaseDB):
         )
         self.connection.commit()
 
-    # --- media ---
+    # --- media (movies + shows) ---
+
     def upsert_media(
         self,
         id=None,
@@ -140,6 +203,16 @@ class MediaDatabase(_BaseDB):
         spoken_languages=None,
         status=None,
         homepage=None,
+        # Show-only fields
+        seasons_count=None,
+        in_production=None,
+        languages=None,
+        networks=None,
+        last_air_date=None,
+        next_episode_to_air=None,
+        number_of_episodes=None,
+        created_by=None,
+        content_ratings=None,
     ):
         cur = self.connection.cursor()
         columns = []
@@ -189,6 +262,16 @@ class MediaDatabase(_BaseDB):
         _add("spoken_languages", spoken_languages)
         _add("status", status)
         _add("homepage", homepage)
+        # Show-only fields
+        _add("seasons_count", seasons_count)
+        _add("in_production", in_production)
+        _add("languages", languages)
+        _add("networks", networks)
+        _add("last_air_date", last_air_date)
+        _add("next_episode_to_air", next_episode_to_air)
+        _add("number_of_episodes", number_of_episodes)
+        _add("created_by", created_by)
+        _add("content_ratings", content_ratings)
         _add("updated", "CURRENT_TIMESTAMP")
 
         existing_id = None
@@ -253,14 +336,24 @@ class MediaDatabase(_BaseDB):
         if lookup_column is None:
             return None
 
+        base_cols = (
+            "m.id, m.tmdb_id, m.tvdb_id, m.type, m.title, m.original_title, m.year,"
+            " m.poster, m.poster_url, m.backdrop_url, m.plot, m.tagline, m.rating,"
+            " m.vote_count, m.genres, m.studio, m.country, m.runtime, m.premiered,"
+            " m.mpaa, m.trailer, m.artwork, m.collection,"
+            ' m."cast", m.writers, m.directors, m.ratings, m.tags, m.uniqueids,'
+            " m.top250, m.anime, m.anidb_id, m.anilist_id, m.mal_id,"
+            " m.budget, m.revenue, m.popularity, m.original_language,"
+            " m.spoken_languages, m.status, m.homepage,"
+            " m.seasons_count, m.in_production, m.languages, m.networks,"
+            " m.last_air_date, m.next_episode_to_air, m.number_of_episodes,"
+            " m.homepage, m.created_by, m.content_ratings, m.updated"
+        )
+
         if type is not None:
             cur.execute(
                 f"""
-                SELECT m.id, m.tmdb_id, m.tvdb_id, m.type, m.title, m.original_title, m.year,
-                       m.poster, m.poster_url, m.backdrop_url, m.plot, m.tagline, m.rating,
-                       m.vote_count, m.genres, m.studio, m.country, m.runtime, m.premiered,
-                        m.mpaa, m.trailer, m.artwork, m.collection,
-                        m."cast", m.writers, m.directors, m.ratings, m.tags, m.uniqueids, m.top250, m.anime, m.anidb_id, m.anilist_id, m.mal_id,
+                SELECT {base_cols},
                        (SELECT s.url FROM sources s WHERE s.media_id = m.id
                         ORDER BY s.rank DESC, s.id ASC LIMIT 1) AS source_url,
                        (SELECT s.quality FROM sources s WHERE s.media_id = m.id
@@ -272,11 +365,7 @@ class MediaDatabase(_BaseDB):
         else:
             cur.execute(
                 f"""
-                SELECT m.id, m.tmdb_id, m.tvdb_id, m.type, m.title, m.original_title, m.year,
-                       m.poster, m.poster_url, m.backdrop_url, m.plot, m.tagline, m.rating,
-                       m.vote_count, m.genres, m.studio, m.country, m.runtime, m.premiered,
-                        m.mpaa, m.trailer, m.artwork, m.collection,
-                        m."cast", m.writers, m.directors, m.ratings, m.tags, m.uniqueids, m.top250, m.anime, m.anidb_id, m.anilist_id, m.mal_id,
+                SELECT {base_cols},
                        (SELECT s.url FROM sources s WHERE s.media_id = m.id
                         ORDER BY s.rank DESC, s.id ASC LIMIT 1) AS source_url,
                        (SELECT s.quality FROM sources s WHERE s.media_id = m.id
@@ -301,12 +390,7 @@ class MediaDatabase(_BaseDB):
         return None
 
     def list_media(self, type="movie", title=None, year=None, limit=None):
-        """Return media items, optionally filtered by type/title/year.
-
-        Filtering is pushed down to SQL so the SQLite engine (C-compiled)
-        does the work instead of loading rows into Python memory.  This
-        keeps memory allocation minimal on low-power Kodi hardware.
-        """
+        """Return media items, optionally filtered by type/title/year."""
         conditions = ["m.type=?"]
         params = [type]
         if title is not None:
@@ -323,23 +407,33 @@ class MediaDatabase(_BaseDB):
             limit_clause = " LIMIT ?"
             params.append(limit)
 
+        base_cols = (
+            "m.id, m.tmdb_id, m.tvdb_id, m.type, m.title, m.original_title, m.year,"
+            " m.poster, m.poster_url, m.backdrop_url, m.plot, m.tagline, m.rating,"
+            " m.vote_count, m.genres, m.studio, m.country, m.runtime, m.premiered,"
+            " m.mpaa, m.trailer, m.artwork, m.collection,"
+            ' m."cast", m.writers, m.directors, m.ratings, m.tags, m.uniqueids,'
+            " m.top250, m.anime, m.anidb_id, m.anilist_id, m.mal_id,"
+            " m.budget, m.revenue, m.popularity, m.original_language,"
+            " m.spoken_languages, m.status, m.homepage,"
+            " m.seasons_count, m.in_production, m.languages, m.networks,"
+            " m.last_air_date, m.next_episode_to_air, m.number_of_episodes,"
+            " m.created_by, m.content_ratings, m.updated"
+        )
+
         cur = self.connection.cursor()
         cur.execute(
-            """
-            SELECT m.id, m.tmdb_id, m.tvdb_id, m.type, m.title, m.original_title, m.year,
-                   m.poster, m.poster_url, m.backdrop_url, m.plot, m.tagline, m.rating,
-                   m.vote_count, m.genres, m.studio, m.country, m.runtime, m.premiered,
-                    m.mpaa, m.trailer, m.artwork, m.collection,
-                    m."cast", m.writers, m.directors, m.ratings, m.tags, m.uniqueids, m.top250, m.anime, m.anidb_id, m.anilist_id, m.mal_id,
+            f"""
+            SELECT {base_cols},
                    (SELECT s.url FROM sources s WHERE s.media_id = m.id
                     ORDER BY s.rank DESC, s.id ASC LIMIT 1) AS source_url,
                    (SELECT s.quality FROM sources s WHERE s.media_id = m.id
                     ORDER BY s.rank DESC, s.id ASC LIMIT 1) AS source_quality
             FROM media m
-            """
-            + where_clause
-            + " ORDER BY m.title"
-            + limit_clause,
+            {where_clause}
+            ORDER BY m.title
+            {limit_clause}
+            """,
             tuple(params),
         )
         return [dict(row) for row in cur.fetchall()]
@@ -398,8 +492,170 @@ class MediaDatabase(_BaseDB):
     def update_source_url(self, old_url, new_url):
         cur = self.connection.cursor()
         cur.execute("UPDATE sources SET url=? WHERE url=?", (new_url, old_url))
+        count = cur.rowcount
+        cur.execute("UPDATE episodes SET url=? WHERE url=?", (new_url, old_url))
+        count += cur.rowcount
         self.connection.commit()
-        return cur.rowcount
+        return count
+
+    def get_all_tv_sources(self):
+        """Return all TV episode sources (media_id, season, episode, url)."""
+        cur = self.connection.cursor()
+        cur.execute(
+            """
+            SELECT media_id, season, episode, url
+            FROM episodes
+            """
+        )
+        return [dict(row) for row in cur.fetchall()]
+
+    # --- seasons ---
+
+    def upsert_season(
+        self, media_id, season, title=None, poster_url=None, plot=None, episode_count=None
+    ):
+        cur = self.connection.cursor()
+        cur.execute(
+            """
+            INSERT INTO seasons (media_id, season, title, poster_url, plot, episode_count, updated)
+            VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+            ON CONFLICT(media_id, season) DO UPDATE SET
+                title         = excluded.title,
+                poster_url    = excluded.poster_url,
+                plot          = excluded.plot,
+                episode_count = excluded.episode_count,
+                updated       = CURRENT_TIMESTAMP
+            """,
+            (media_id, season, title, poster_url, plot, episode_count),
+        )
+        self.connection.commit()
+        return cur.lastrowid
+
+    def list_seasons(self, media_id):
+        cur = self.connection.cursor()
+        cur.execute(
+            """
+            SELECT season, title, poster_url, plot, episode_count
+            FROM seasons WHERE media_id=? ORDER BY season
+            """,
+            (media_id,),
+        )
+        return [dict(row) for row in cur.fetchall()]
+
+    # --- episodes ---
+
+    def upsert_episode(
+        self,
+        media_id,
+        season,
+        episode,
+        title=None,
+        plot=None,
+        rating=None,
+        vote_count=None,
+        air_date=None,
+        poster_url=None,
+        backdrop_url=None,
+        url=None,
+        quality=None,
+        uniqueids=None,
+        cast=None,
+        writers=None,
+        directors=None,
+        runtime=None,
+        episode_type=None,
+        production_code=None,
+        guest_stars=None,
+    ):
+        from resources.lib.db.base import QUALITY_RANK
+
+        rank = QUALITY_RANK.get((quality or "").lower(), 0)
+        cur = self.connection.cursor()
+        cur.execute(
+            """
+            INSERT INTO episodes (
+                media_id, season, episode, title, plot, rating,
+                vote_count, air_date, poster_url, backdrop_url, url, quality,
+                rank, uniqueids, cast, writers, directors,
+                runtime, episode_type, production_code, guest_stars, updated
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+            ON CONFLICT(media_id, season, episode) DO UPDATE SET
+                title        = excluded.title,
+                plot         = excluded.plot,
+                rating       = excluded.rating,
+                vote_count   = excluded.vote_count,
+                air_date     = excluded.air_date,
+                poster_url   = excluded.poster_url,
+                backdrop_url = excluded.backdrop_url,
+                url          = excluded.url,
+                quality      = excluded.quality,
+                rank         = excluded.rank,
+                uniqueids    = excluded.uniqueids,
+                cast         = excluded.cast,
+                writers      = excluded.writers,
+                directors    = excluded.directors,
+                runtime      = excluded.runtime,
+                episode_type = excluded.episode_type,
+                production_code = excluded.production_code,
+                guest_stars  = excluded.guest_stars,
+                updated      = CURRENT_TIMESTAMP
+            """,
+            (
+                media_id,
+                season,
+                episode,
+                title,
+                plot,
+                rating,
+                vote_count,
+                air_date,
+                poster_url,
+                backdrop_url,
+                url,
+                quality,
+                rank,
+                uniqueids,
+                cast,
+                writers,
+                directors,
+                runtime,
+                episode_type,
+                production_code,
+                guest_stars,
+            ),
+        )
+        self.connection.commit()
+        return cur.lastrowid
+
+    def get_episode(self, media_id, season, episode):
+        cur = self.connection.cursor()
+        cur.execute(
+            """
+            SELECT season, episode, title, plot, rating, vote_count,
+                   air_date, poster_url, backdrop_url, url, quality, uniqueids, "cast", writers, directors
+            FROM episodes
+            WHERE media_id=? AND season=? AND episode=?
+            """,
+            (media_id, season, episode),
+        )
+        row = cur.fetchone()
+        return dict(row) if row else None
+
+    def list_episodes(self, media_id, season):
+        cur = self.connection.cursor()
+        cur.execute(
+            """
+            SELECT season, episode, title, plot, rating, vote_count,
+                   air_date, poster_url, backdrop_url, url, quality, uniqueids, "cast", writers, directors
+            FROM episodes
+            WHERE media_id=? AND season=? ORDER BY episode
+            """,
+            (media_id, season),
+        )
+        return [dict(row) for row in cur.fetchall()]
+
+    # --- scanned folders ---
 
     def get_scanned_folder(self, folder_path, server):
         cur = self.connection.cursor()

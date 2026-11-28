@@ -864,8 +864,8 @@ def play(addon_handle, tmdb_id_str, media_id_str="", year_str=""):
     if movie is None and media_id is not None and year is not None:
         db_manager = get_database()
         try:
-            db = db_manager.get_movie_db(year)
-            movie = db.get_media(id=media_id, type="movie")
+            db = db_manager.get_db(year)
+            movie = db.get_media(id=media_id)
         finally:
             db_manager.close_all()
 

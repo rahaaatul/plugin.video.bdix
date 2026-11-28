@@ -1,64 +1,64 @@
 """
-TDD tests for resources/lib.db.shows — ShowDatabase.
+TDD tests for resources/lib.db.media — MediaDatabase (shows).
 
 Tests run against a real in-memory SQLite database.
 """
 
-from resources.lib.db.shows import ShowDatabase
+from resources.lib.db.media import MediaDatabase
 
 
-def test_schema_creates_tvshows_seasons_episodes_tables():
-    """All three tables must exist after initialisation."""
-    db = ShowDatabase(":memory:")
+def test_schema_creates_media_seasons_episodes_tables():
+    """All tables must exist after initialisation."""
+    db = MediaDatabase(":memory:")
     try:
         cur = db.connection.cursor()
         cur.execute("SELECT name FROM sqlite_master WHERE type='table'")
         tables = {row[0] for row in cur.fetchall()}
-        assert "tvshows" in tables
+        assert "media" in tables
         assert "seasons" in tables
         assert "episodes" in tables
+        assert "sources" in tables
+        assert "scanned_folders" in tables
     finally:
         db.close()
 
 
 def test_schema_has_id_tmdb_id_tvdb_id_columns():
-    """tvshows table must have id, tmdb_id, tvdb_id columns (no real_tmdb_id)."""
-    db = ShowDatabase(":memory:")
+    """media table must have id, tmdb_id, tvdb_id columns."""
+    db = MediaDatabase(":memory:")
     try:
         cur = db.connection.cursor()
-        cur.execute("PRAGMA table_info(tvshows)")
+        cur.execute("PRAGMA table_info(media)")
         cols = {row[1] for row in cur.fetchall()}
         assert "id" in cols
         assert "tmdb_id" in cols
         assert "tvdb_id" in cols
-        assert "real_tmdb_id" not in cols
     finally:
         db.close()
 
 
-def test_schema_seasons_episodes_use_show_id():
-    """seasons and episodes reference tvshows.id via show_id FK."""
-    db = ShowDatabase(":memory:")
+def test_schema_seasons_episodes_use_media_id():
+    """seasons and episodes reference media.id via media_id FK."""
+    db = MediaDatabase(":memory:")
     try:
         cur = db.connection.cursor()
         cur.execute("PRAGMA table_info(seasons)")
         season_cols = {row[1] for row in cur.fetchall()}
-        assert "show_id" in season_cols
-        assert "show_tmdb_id" not in season_cols
+        assert "media_id" in season_cols
 
         cur.execute("PRAGMA table_info(episodes)")
         ep_cols = {row[1] for row in cur.fetchall()}
-        assert "show_id" in ep_cols
-        assert "show_tmdb_id" not in ep_cols
+        assert "media_id" in ep_cols
     finally:
         db.close()
 
 
-def test_upsert_tvshow_returns_id():
+def test_upsert_show_returns_id():
     """Inserting a TV show returns the auto-increment row id."""
-    db = ShowDatabase(":memory:")
+    db = MediaDatabase(":memory:")
     try:
-        show_id = db.upsert_tvshow(
+        show_id = db.upsert_media(
+            type="show",
             tmdb_id=72107,
             title="Breaking Bad",
             year=2008,
@@ -69,23 +69,23 @@ def test_upsert_tvshow_returns_id():
         db.close()
 
 
-def test_get_tvshow_unknown_returns_none():
+def test_get_show_unknown_returns_none():
     """A TMDB id that doesn't exist returns None."""
-    db = ShowDatabase(":memory:")
+    db = MediaDatabase(":memory:")
     try:
-        assert db.get_tvshow(tmdb_id=99999) is None
-        assert db.get_tvshow(tvdb_id=99999) is None
-        assert db.get_tvshow(id=99999) is None
+        assert db.get_media(tmdb_id=99999, type="show") is None
+        assert db.get_media(tvdb_id=99999, type="show") is None
+        assert db.get_media(id=99999, type="show") is None
     finally:
         db.close()
 
 
-def test_get_tvshow_by_tvdb_id():
-    """get_tvshow can look up by tvdb_id."""
-    db = ShowDatabase(":memory:")
+def test_get_show_by_tvdb_id():
+    """get_media can look up a show by tvdb_id."""
+    db = MediaDatabase(":memory:")
     try:
-        show_id = db.upsert_tvshow(tvdb_id=72107, title="Breaking Bad", year=2008)
-        show = db.get_tvshow(tvdb_id=72107)
+        show_id = db.upsert_media(type="show", tvdb_id=72107, title="Breaking Bad", year=2008)
+        show = db.get_media(tvdb_id=72107, type="show")
         assert show is not None
         assert show["id"] == show_id
         assert show["title"] == "Breaking Bad"
@@ -95,11 +95,11 @@ def test_get_tvshow_by_tvdb_id():
 
 def test_upsert_and_list_seasons():
     """Seasons can be inserted and listed."""
-    db = ShowDatabase(":memory:")
+    db = MediaDatabase(":memory:")
     try:
-        show_id = db.upsert_tvshow(tmdb_id=72107, title="Breaking Bad", year=2008)
-        db.upsert_season(show_id=show_id, season=1, title="Season 1")
-        db.upsert_season(show_id=show_id, season=2, title="Season 2")
+        show_id = db.upsert_media(type="show", tmdb_id=72107, title="Breaking Bad", year=2008)
+        db.upsert_season(media_id=show_id, season=1, title="Season 1")
+        db.upsert_season(media_id=show_id, season=2, title="Season 2")
 
         seasons = db.list_seasons(show_id)
         assert len(seasons) == 2
@@ -111,12 +111,12 @@ def test_upsert_and_list_seasons():
 
 def test_upsert_and_list_episodes():
     """Episodes can be inserted and listed."""
-    db = ShowDatabase(":memory:")
+    db = MediaDatabase(":memory:")
     try:
-        show_id = db.upsert_tvshow(tmdb_id=72107, title="Breaking Bad", year=2008)
-        db.upsert_season(show_id=show_id, season=1)
+        show_id = db.upsert_media(type="show", tmdb_id=72107, title="Breaking Bad", year=2008)
+        db.upsert_season(media_id=show_id, season=1)
         db.upsert_episode(
-            show_id=show_id,
+            media_id=show_id,
             season=1,
             episode=1,
             title="Pilot",
@@ -124,7 +124,7 @@ def test_upsert_and_list_episodes():
             quality="720p",
         )
         db.upsert_episode(
-            show_id=show_id,
+            media_id=show_id,
             season=1,
             episode=2,
             title="Cat's in the Bag...",
@@ -142,8 +142,8 @@ def test_upsert_and_list_episodes():
 
 def test_get_episode_unknown_returns_none():
     """A non-existent episode returns None."""
-    db = ShowDatabase(":memory:")
+    db = MediaDatabase(":memory:")
     try:
-        assert db.get_episode(show_id=72107, season=1, episode=1) is None
+        assert db.get_episode(media_id=72107, season=1, episode=1) is None
     finally:
         db.close()
