@@ -1,0 +1,16 @@
+"""Type stubs for Kodi xbmc module."""
+
+LOGDEBUG: int
+LOGINFO: int
+LOGWARNING: int
+LOGERROR: int
+LOGFATAL: int
+LOGNONE: int
+
+def log(msg: str, level: int = 0) -> None: ...
+def sleep(milliseconds: int) -> None: ...
+def executebuiltin(command: str, wait: bool = False) -> None: ...
+
+class Monitor:
+    def abortRequested(self) -> bool: ...
+    def waitForAbort(self, seconds: float = 0.0) -> bool: ...

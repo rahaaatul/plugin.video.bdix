@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<addon id="plugin.video.bdix" name="BDIX" version="1.0.0" provider-name="Rahatul Ghazi">
+  <requires>
+    <import addon="xbmc.python" version="3.0.0"/>
+    <import addon="script.module.requests" version="2.31.0"/>
+  </requires>
+  <extension point="xbmc.python.pluginsource" library="addon.py">
+    <provides>video</provides>
+  </extension>
+  <extension point="xbmc.service" library="service.py" />
+  <extension point="xbmc.addon.metadata">
+    <summary lang="en_US">BDIX</summary>
+    <description lang="en_US">Turn BDIX servers into your own personal local library.</description>
+    <language>en</language>
+    <platform>all</platform>
+    <license>GPL-2.0-or-later</license>
+    <website>http://rahaaatul.github.io/</website>
+    <source>http://github.com/rahaaatul/plugin.video.bdix</source>
+    <fanart>fanart.jpg</fanart>
+    <icon>icon.png</icon>
+  </extension>
+</addon>

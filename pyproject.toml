@@ -1,0 +1,39 @@
+[project]
+name = "bdix"
+version = "1.0.0"
+description = "BDIX Kodi add-on — local library for BDIX h5ai servers"
+requires-python = ">=3.8"
+dependencies = []
+
+[tool.ruff]
+line-length = 100
+target-version = "py38"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "C4"]
+ignore = ["E501", "B008", "PLR2004"]
+unfixable = ["F401", "F403"]
+dummy-variable-rgx = "^(_+|unused|dummy|ignored)$"
+
+[tool.ruff.lint.isort]
+known-first-party = ["resources"]
+extra-standard-library = ["xbmc", "xbmcaddon", "xbmcgui", "xbmcplugin", "xbmcvfs"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = "test_*.py"
+python_functions = "test_*"
+addopts = "-q --cov=resources --cov=addon --cov=service"
+
+[tool.pyrefly]
+project-includes = [
+    "**/*.py*",
+    "**/*.ipynb",
+]
+search-path = ["stubs"]
+
+[dependency-groups]
+dev = ["pytest>=7", "requests>=2.0", "urllib3>=1.26", "pytest-cov>=4", "ruff>=0.9", "pyrefly>=1.0"]
+
+[tool.uv]
+package = false

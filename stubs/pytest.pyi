@@ -1,0 +1,3 @@
+"""Type stubs for pytest."""
+
+def fixture(func=None, **kwargs): ...
