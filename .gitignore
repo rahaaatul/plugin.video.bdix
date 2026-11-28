@@ -107,3 +107,9 @@ var/
 venv.bak/
 venv/
 wheels/
+
+# Local Python tooling
+.python-version
+uv.lock
+__pycache__/
+*.py[cod]
